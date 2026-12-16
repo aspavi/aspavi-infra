@@ -16,8 +16,9 @@ resources:
   - asp4-fase2-precheck-job.yaml
   - asp4-employee-diag-job.yaml
   - asp55-employee-email-precheck-job.yaml
-  # fichajes de ejemplo de acme (ASP-56): dry-run, no escribe
-  - asp56-fichajes/job-dry-run.yaml
+  # fichajes de ejemplo de acme (ASP-56): la carga, como attendance_app
+  - asp56-fichajes/load-rbac.yaml
+  - asp56-fichajes/job-carga.yaml
   # copias diarias por tenant al bucket (ASP-43)
   - tenant-backup/backup-reader-rbac.yaml
   - tenant-backup/backup-reader-job.yaml
@@ -65,6 +66,8 @@ configMapGenerator:
       - asp56-fichajes/read.sh
       - asp56-fichajes/plan.py
       - asp56-fichajes/check.sh
+      - asp56-fichajes/load-creds.sh
+      - asp56-fichajes/load.sh
   # copias por tenant (ASP-43): scripts, qué tenants y dónde
   - name: postgresql-tenant-backup-scripts
     namespace: rrhh-data

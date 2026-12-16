@@ -20,7 +20,7 @@ clúster.
 | `legacy-roles-lockdown.sh`, `legacy-roles-lockdown-job.yaml` | Desactiva los roles sueltos (ConfigMap `postgresql-legacy-roles-lockdown-script`) |
 | `asp4-fase2-precheck.sh`, `asp4-fase2-precheck-job.yaml` | Comprobación previa de ASP-4 fase 2, solo lectura (ConfigMap `postgresql-asp4-fase2-precheck-script`) |
 | `asp55-employee-email-precheck.sh`, `asp55-employee-email-precheck-job.yaml` | Comprobación previa de V21 de employee (ASP-55), solo lectura: Job `asp55-employee-email-precheck` (ConfigMap `postgresql-asp55-employee-email-precheck-script`). Ver "Comprobación previa de V21 de employee" |
-| `asp56-fichajes/` | Fichajes de ejemplo de un empleado de acme (ASP-56): Job `asp56-fichajes-dry-run`, que no escribe (ConfigMap `postgresql-asp56-fichajes-scripts`). Ver "Fichajes de ejemplo (ASP-56)" |
+| `asp56-fichajes/` | Fichajes de ejemplo de un empleado de acme (ASP-56): Job `asp56-fichajes-carga` y sus permisos (`load-rbac.yaml`); ConfigMap `postgresql-asp56-fichajes-scripts`. Ver "Fichajes de ejemplo (ASP-56)" |
 | `tenant-backup/` | Copias diarias por tenant, cifradas, al bucket (ASP-43): CronJob `postgresql-tenant-backup`, rol `backup_reader` y su Job, `tenants.conf` y `settings.conf`. Ver "Copias por tenant" |
 
 ## Copia de seguridad puntual
@@ -550,8 +550,33 @@ Va en dos pasos, cada uno en su PR:
 
 1. **Dry-run** (`asp56-fichajes/job-dry-run.yaml`, Job
    `asp56-fichajes-dry-run`): lee, planifica y comprueba. **No escribe nada.**
-2. **Carga** (PR siguiente, tras revisar el log del dry-run): el mismo plan,
-   insertado como `attendance_app` en una sola transacción.
+2. **Carga** (`asp56-fichajes/job-carga.yaml`, Job `asp56-fichajes-carga`):
+   el mismo plan, insertado como `attendance_app` en una sola transacción.
+   Sustituye al dry-run en la kustomization.
+
+### La carga
+
+El Job `asp56-fichajes-carga` repite `read` y `plan` y cambia el último paso:
+
+- **`creds`** (init, kubectl, `load-creds.sh`): lee el Secret
+  `rrhh-system/attendance-db-app` a un `emptyDir` en memoria. El
+  ServiceAccount `asp56-fichajes-carga` (`load-rbac.yaml`) solo puede hacer
+  `get` de ese Secret.
+- **`load`** (`load.sh`), como `attendance_app` y con
+  `app.current_tenant='acme'` en la transacción, en **una** transacción:
+  1. si ya hay fichajes del empleado con la marca: `YA CARGADO`, no hace
+     nada y sale con 0 (idempotente; el hook se relanza en cada sync);
+  2. si tiene otros fichajes o jornadas en el rango: para sin escribir;
+  3. inserta los fichajes y las jornadas del plan, cuenta lo insertado y lo
+     compara con el plan antes del `COMMIT`. Si algo falla, `ROLLBACK`.
+
+```bash
+kubectl -n rrhh-data logs job/asp56-fichajes-carga
+```
+
+Probado en local (Postgres 18.3 con las migraciones V1 y V2 de attendance):
+primera carga, segunda (no hace nada) y con un fichaje previo (para sin
+escribir). Cuando esté cargado, el Job y sus permisos se quitan en otra PR.
 
 ### Cómo funciona
 

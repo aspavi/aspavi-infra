@@ -1,21 +1,23 @@
-### Fichajes de ejemplo (ASP-56), DRY-RUN: NO ESCRIBE NADA. Ver README.md,
-### "Fichajes de ejemplo (ASP-56)". Planifica los fichajes de ejemplo de un
-### empleado del tenant acme (1/1 a 15/12/2026) y comprueba que se podrían
-### cargar; la carga de verdad es otro Job (PR siguiente).
+### Fichajes de ejemplo (ASP-56), CARGA. Ver README.md, "Fichajes de ejemplo
+### (ASP-56)". El mismo plan que el dry-run (asp56-fichajes-dry-run), y esta
+### vez se inserta, en una transacción, como attendance_app.
+###   0. `creds` (init): las credenciales de attendance_app, del Secret
+###      rrhh-system/attendance-db-app, a un emptyDir en memoria (load-creds.sh)
 ###   1. `read` (init): como backup_reader (solo lectura, BYPASSRLS), el
 ###      empleado, su contrato, su calendario y festivos, sus ausencias y lo que
 ###      ya tiene en attendance_db (read.sh)
 ###   2. `plan` (init): genera los fichajes y las jornadas (plan.py)
-###   3. `check`: contrasta el plan con el tzdb de Postgres y vuelve a contar lo
-###      que ya hay, en una transacción READ ONLY (check.sh)
-### Hook PostSync de la app `postgresql`: no la bloquea si aborta, no la deja
-### OutOfSync al borrarse por el TTL y se vuelve a lanzar en cada sync (no
-### escribe, así que da igual). Sin reintentos.
-###   kubectl -n rrhh-data logs job/asp56-fichajes-dry-run
+###   3. `load`: como attendance_app, con app.current_tenant en la transacción:
+###      si ya hay fichajes con la marca no hace nada; si tiene otros en el
+###      rango, para; si no, inserta todo y comprueba antes del COMMIT (load.sh)
+### Hook PostSync de la app `postgresql`: no la deja OutOfSync al borrarse por
+### el TTL. Se vuelve a lanzar en cada sync, y entonces no hace nada (ya
+### cargado). Sin reintentos.
+###   kubectl -n rrhh-data logs job/asp56-fichajes-carga
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: asp56-fichajes-dry-run
+  name: asp56-fichajes-carga
   namespace: rrhh-data
   annotations:
     argocd.argoproj.io/hook: PostSync
@@ -30,10 +32,11 @@ spec:
       labels:
         app: asp56-fichajes
       annotations:
-        kubectl.kubernetes.io/default-container: check
+        kubectl.kubernetes.io/default-container: load
     spec:
       restartPolicy: Never
-      automountServiceAccountToken: false
+      # el token solo lo usa `creds`, para leer attendance-db-app
+      serviceAccountName: asp56-fichajes-carga
       securityContext:
         runAsUser: 70 # postgres en la imagen alpine
         runAsGroup: 70
@@ -42,13 +45,33 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
+        - name: creds
+          image: alpine/k8s:1.34.1
+          terminationMessagePolicy: FallbackToLogsOnError
+          command: ["sh", "/script/load-creds.sh"]
+          env:
+            - name: HOME # caché de kubectl
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: creds
+              mountPath: /creds
+            - name: tmp
+              mountPath: /tmp
+            - name: script
+              mountPath: /script
+              readOnly: true
         - name: read
           image: postgres:18.3-alpine
           terminationMessagePolicy: FallbackToLogsOnError
           command: ["sh", "/script/read.sh"]
           env: &env
             - name: DRY_RUN
-              value: "true"
+              value: "false"
             - name: TENANT
               value: acme
             # se busca sin tildes, sin mayúsculas y con los espacios normalizados
@@ -109,15 +132,32 @@ spec:
           resources: *resources
           volumeMounts: *mounts
       containers:
-        - name: check
+        - name: load
           image: postgres:18.3-alpine
           terminationMessagePolicy: FallbackToLogsOnError
-          command: ["sh", "/script/check.sh"]
+          command: ["sh", "/script/load.sh"]
+          # PGUSER/PGPASSWORD de *env (backup_reader) los pisa load.sh con los
+          # de attendance_app, que lee de /creds
           env: *env
           securityContext: *hardened
           resources: *resources
-          volumeMounts: *mounts
+          volumeMounts:
+            - name: work
+              mountPath: /work
+            - name: tmp
+              mountPath: /tmp
+            - name: creds
+              mountPath: /creds
+              readOnly: true
+            - name: script
+              mountPath: /script
+              readOnly: true
       volumes:
+        # las credenciales de attendance_app, solo en memoria y solo mientras vive el pod
+        - name: creds
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
         - name: work
           emptyDir:
             sizeLimit: 64Mi

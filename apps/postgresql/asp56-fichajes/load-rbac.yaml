@@ -1,0 +1,34 @@
+### Fichajes de ejemplo (ASP-56): permisos del Job de carga. Corre en
+### rrhh-data y lee SOLO el Secret attendance-db-app de rrhh-system, para
+### escribir como attendance_app (sin BYPASSRLS, sujeto al RLS). Ver README.md,
+### "Fichajes de ejemplo (ASP-56)". Se quita con el Job.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: asp56-fichajes-carga
+  namespace: rrhh-data
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: asp56-fichajes-carga
+  namespace: rrhh-system
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+    resourceNames: ["attendance-db-app"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: asp56-fichajes-carga
+  namespace: rrhh-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: asp56-fichajes-carga
+subjects:
+  - kind: ServiceAccount
+    name: asp56-fichajes-carga
+    namespace: rrhh-data
