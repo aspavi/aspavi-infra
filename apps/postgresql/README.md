@@ -20,7 +20,6 @@ clúster.
 | `legacy-roles-lockdown.sh`, `legacy-roles-lockdown-job.yaml` | Desactiva los roles sueltos (ConfigMap `postgresql-legacy-roles-lockdown-script`) |
 | `asp4-fase2-precheck.sh`, `asp4-fase2-precheck-job.yaml` | Comprobación previa de ASP-4 fase 2, solo lectura (ConfigMap `postgresql-asp4-fase2-precheck-script`) |
 | `asp55-employee-email-precheck.sh`, `asp55-employee-email-precheck-job.yaml` | Comprobación previa de V21 de employee (ASP-55), solo lectura: Job `asp55-employee-email-precheck` (ConfigMap `postgresql-asp55-employee-email-precheck-script`). Ver "Comprobación previa de V21 de employee" |
-| `asp56-fichajes/` | Fichajes de ejemplo de un empleado de acme (ASP-56): Job `asp56-fichajes-carga` y sus permisos (`load-rbac.yaml`); ConfigMap `postgresql-asp56-fichajes-scripts`. Ver "Fichajes de ejemplo (ASP-56)" |
 | `tenant-backup/` | Copias diarias por tenant, cifradas, al bucket (ASP-43): CronJob `postgresql-tenant-backup`, rol `backup_reader` y su Job, `tenants.conf` y `settings.conf`. Ver "Copias por tenant" |
 
 ## Copia de seguridad puntual
@@ -539,153 +538,60 @@ aplicada deja de tener sentido: se quita en la PR siguiente.
 
 ## Fichajes de ejemplo (ASP-56)
 
-Para que la pestaña «Fichajes» de la ficha del empleado tenga datos, se cargan
-fichajes de ejemplo de **un empleado** del tenant `acme` (lo busca por nombre,
-`TARGET_NAME`) del **1/1 al 15/12/2026**, directamente en `attendance_db`. Son
-de prueba y se quedan, marcados: `source='IMPORT'`,
-`note='Datos de ejemplo (ASP-56)'`, `device_info='seed-asp56'`,
-`recorded_by` NULL.
+Cargados en `attendance_db` el 16/12/2026 para que la pestaña «Fichajes» de la
+ficha del empleado tenga datos: **un empleado** del tenant `acme`, laborables
+del 1/1 al 15/12/2026. Son de prueba y **se quedan**; no hay nada que los
+borre.
 
-Va en dos pasos, cada uno en su PR:
+- **817 fichajes** (`time_entry`: IN 206, BREAK_START 202, BREAK_END 203,
+  OUT 206) y **206 jornadas** (`work_day`), 3 de ellas con anomalía y
+  ninguna abierta.
+- Se respetaron los 22 días de julio que el empleado ya tenía (44 fichajes
+  TERMINAL y 22 jornadas): no se tocaron. Festivos y ausencias aprobadas,
+  sin fichajes.
+- Los fichajes llevan la marca `note='Datos de ejemplo (ASP-56)'`,
+  `source='IMPORT'`, `device_info='seed-asp56'` y `recorded_by` NULL. Las
+  jornadas no llevan marca: son las de los días con fichajes marcados.
 
-1. **Dry-run** (`asp56-fichajes/job-dry-run.yaml`, Job
-   `asp56-fichajes-dry-run`): lee, planifica y comprueba. **No escribe nada.**
-2. **Carga** (`asp56-fichajes/job-carga.yaml`, Job `asp56-fichajes-carga`):
-   el mismo plan, insertado como `attendance_app` en una sola transacción.
-   Sustituye al dry-run en la kustomization.
+Para encontrarlos (como `backup_reader`, que tiene `BYPASSRLS`; como
+`attendance_app` hace falta `SET app.current_tenant = 'acme'` antes):
 
-### La carga
+```sql
+-- attendance_db
+SELECT employee_id, count(*) AS fichajes, min(work_date), max(work_date)
+  FROM time_entry
+ WHERE tenant_id = 'acme' AND note = 'Datos de ejemplo (ASP-56)'
+   AND source = 'IMPORT' AND device_info = 'seed-asp56'
+ GROUP BY employee_id;
 
-El Job `asp56-fichajes-carga` repite `read` y `plan` y cambia el último paso:
-
-- **`creds`** (init, kubectl, `load-creds.sh`): lee el Secret
-  `rrhh-system/attendance-db-app` a un `emptyDir` en memoria. El
-  ServiceAccount `asp56-fichajes-carga` (`load-rbac.yaml`) solo puede hacer
-  `get` de ese Secret.
-- **`load`** (`load.sh`), como `attendance_app` y con
-  `app.current_tenant='acme'` en la transacción, en **una** transacción:
-  1. si ya hay fichajes del empleado con la marca: `YA CARGADO`, no hace
-     nada y sale con 0 (idempotente; el hook se relanza en cada sync, y
-     `plan.py` ni siquiera planifica);
-  2. justo antes de insertar, vuelve a mirar los días del plan: si alguno ya
-     tiene fichajes o jornada (aparecidos después de la lectura), `ROLLBACK`
-     sin escribir nada;
-  3. inserta los fichajes y las jornadas del plan, cuenta lo insertado y lo
-     compara con el plan antes del `COMMIT`. Si algo falla, `ROLLBACK`.
-
-```bash
-kubectl -n rrhh-data logs job/asp56-fichajes-carga
+SELECT count(*) AS jornadas
+  FROM work_day w
+ WHERE w.tenant_id = 'acme'
+   AND EXISTS (SELECT 1 FROM time_entry t
+                WHERE t.tenant_id = w.tenant_id AND t.employee_id = w.employee_id
+                  AND t.work_date = w.work_date
+                  AND t.device_info = 'seed-asp56');
 ```
 
-Además comprueba que los fichajes de otro origen del rango siguen siendo los
-mismos que antes de insertar.
+Los cargó el Job `asp56-fichajes-carga` (hook PostSync de esta app, como
+`attendance_app` y en una transacción), con su ServiceAccount y un Role que
+le dejaba leer el Secret `rrhh-system/attendance-db-app`. Ya no están en el
+repo: el Job, sus permisos, sus scripts (ConfigMap
+`postgresql-asp56-fichajes-scripts`) y la comprobación del cálculo contra
+`WorkDayCalculator` (`scripts/asp56/`) se pueden ver en las PRs #46 y #47.
+Quitarlos del repo no borra ningún dato.
 
-Probado en local (Postgres 18.3 con las migraciones V1 y V2 de attendance) con
-un julio ya cargado como el de acme (22 días, 44 fichajes TERMINAL y 22
-jornadas): la carga respeta julio y rellena el resto, la segunda no hace nada,
-y un fichaje que aparece en un día del plan entre la lectura y la carga hace
-`ROLLBACK`. Cuando esté cargado, el Job y sus permisos se quitan en otra PR.
-
-### Cómo funciona
-
-Un Job con tres contenedores que comparten un `emptyDir` (`/work`):
-
-| Contenedor | Imagen | Qué hace |
-|---|---|---|
-| `read` (init) | `postgres:18.3-alpine` | `read.sh`, como `backup_reader`: el empleado, su contrato, su calendario y festivos, sus ausencias aprobadas y lo que ya tiene en `attendance_db` |
-| `plan` (init) | `alpine/k8s:1.34.1` (python3) | `plan.py`: genera los fichajes y calcula cada `work_day` |
-| `check` | `postgres:18.3-alpine` | `check.sh`, como `backup_reader`: contrasta el plan con el tzdb de Postgres, vuelve a contar lo que ya hay y da el veredicto |
-
-- **Usuarios.** Todo el dry-run lee como `backup_reader` (ASP-43):
-  `BYPASSRLS`, solo `SELECT` (`pg_read_all_data`) y
-  `default_transaction_read_only=on`; además, cada consulta va en una
-  transacción `READ ONLY`. `BYPASSRLS` es lo que hace falta para leer con el
-  RLS estricto: `employees` tiene `FORCE` y las políticas solo dejan ver las
-  filas de `app.current_tenant`; sin él todo saldría 0 sin avisar, y
-  `read.sh` para si el rol no lo tiene. La carga escribirá como
-  `attendance_app` (sin `BYPASSRLS`), con `app.current_tenant='acme'` en la
-  transacción: la política `WITH CHECK` de `time_entry` y `work_day` impide
-  escribir en otro tenant.
-- **Empleado.** Se busca en `acme` por `first_name || ' ' || last_name` sin
-  tildes, sin mayúsculas y con los espacios normalizados. Tiene que salir
-  **exactamente uno**; si no, el Job para. El log da el `employee_id` y
-  recuentos; ningún otro nombre ni email.
-- **Rango.** Lunes a viernes del 1/1 al 15/12, a partir del alta
-  (`hire_date`) y hasta la baja (`termination_date`) si la tiene.
-- **Días que ya existen.** Cada día del rango en que el empleado ya tiene
-  fichajes o jornada (`work_day`), de cualquier origen, se respeta: no se
-  toca ni se rellena. El log los da por mes (días, fichajes, jornadas). Si un
-  día especial (por debajo o anomalía) cae en uno de ellos, pasa al siguiente
-  libre de lunes a jueves, y el log lo dice.
-- **Jornada.** Las `weekly_hours` del contrato vigente (contract_db); si no
-  las trae, las del convenio por el `fte`. Si la media diaria llega a 7 h,
-  los viernes son más cortos: de lunes a jueves 20 min más que la media y el
-  viernes 80 menos, así cada semana suma lo del contrato (37 h: L-J 7h44, V
-  6h04). `expected_minutes` de cada `work_day` es el de su día.
-- **Festivos.** Los del calendario laboral que aplica al empleado
-  (collective_agreements_db): su asignación propia
-  (`employee_db.work_calendar_assignment`) o, si no tiene, la de su centro
-  (`organization_db.work_centers`). Si ese calendario es de otro año, el de
-  2026 de la misma localidad y convenio. Si no hay ninguno, una lista fija de
-  festivos nacionales de 2026 (1/1, 6/1, 3/4, 1/5, 15/8, 12/10, 2/11, 7/12,
-  8/12, 25/12; el 1/11 y el 6/12 caen en domingo y se toman sus traslados al
-  lunes). El log dice cuál se usó.
-- **Ausencias.** Las `APPROVED` de absence_db que tocan el rango: se salta
-  cada día, también el de medio día. Las pendientes no se saltan.
-- **Cada día** (semilla fija por fecha, `ASP-56/<fecha>`: mismas entradas,
-  mismos fichajes): IN 08:50-09:05, BREAK_START 14:00 ±6 min, BREAK_END
-  30-45 min después, OUT para que lo trabajado sea lo esperado -6..+12 min
-  (y, si cabe, entre 17:50 y 18:15; con 37 h sale hacia las 17:05-17:40, y
-  el viernes hacia las 15:30-16:00). Hora de Europe/Madrid, con el cambio
-  de hora.
-- **Incidencias.** Tres días por debajo de la jornada (salen 2,5-3,3 h antes,
-  sin pausa: la pestaña los marca «por debajo») y tres con anomalía de las
-  que marca `WorkDayCalculator`: sin BREAK_START («Fin de pausa sin pausa
-  iniciada»), dos IN seguidos («Dos entradas seguidas sin salida
-  intermedia») y sin IN («Pausa iniciada sin estar fichado»). Ningún día
-  queda abierto: un día sin OUT saldría para siempre como jornada en curso,
-  también en la lista de quién está trabajando.
-- **`work_day`.** `plan.py` calcula `worked_minutes`, `break_minutes`,
-  `first_in`, `last_out`, `is_open`, `has_anomaly`, `anomaly_note` y
-  `balance_minutes` con una copia fiel de `WorkDayCalculator.compute` de
-  aspavi-attendance-service; `computed_at` será el `now()` de la carga.
-  `scripts/asp56/verify-calculator.sh` compila la clase Java real y compara
-  todos los días del plan, campo a campo (ver más abajo).
-- **Para** (sale con 1) si el plan pisara algún día que ya tiene fichajes o
-  jornada, o si falla cualquier comprobación. Si ya hay fichajes con la
-  marca, `plan.py` no planifica nada y el Job dice `YA CARGADO` (sale con 0).
-- **Hook PostSync** de la app `postgresql`, con `backoffLimit: 0`,
-  `ttlSecondsAfterFinished` de una semana y
-  `terminationMessagePolicy: FallbackToLogsOnError`. Hook y no recurso
-  normal: con `selfHeal`, un Job normal borrado por el TTL volvería a crearse
-  (y a ejecutarse). PostSync: si aborta, la sincronización de lo demás ya
-  está hecha. Se vuelve a lanzar en cada sync de la app; el dry-run no
-  escribe, así que da igual. La PR de la carga lo quita.
+Lo que queda en el clúster al quitarlos: los Jobs `asp56-fichajes-carga` y
+`asp56-fichajes-dry-run` son hooks, ArgoCD no los poda y los borra el
+`ttlSecondsAfterFinished` (7 días, hacia el 23/12/2026). El ServiceAccount,
+el Role, el RoleBinding y el ConfigMap no son hooks y, con `prune: false`, se
+quedan (la app sale OutOfSync) hasta que se poden o se borren a mano:
 
 ```bash
-export KUBECONFIG=~/.kube/aspavi.kubeconfig
-kubectl -n rrhh-data logs job/asp56-fichajes-dry-run
-# si falla un initContainer (read o plan), su log:
-kubectl -n rrhh-data logs job/asp56-fichajes-dry-run --all-containers --prefix
+kubectl -n rrhh-system delete rolebinding,role asp56-fichajes-carga
+kubectl -n rrhh-data delete serviceaccount asp56-fichajes-carga
+kubectl -n rrhh-data delete configmap postgresql-asp56-fichajes-scripts
 ```
-
-El log del contenedor principal repite los de `read` y `plan`, así que el
-primer comando lo enseña todo. Termina con `OK: la carga insertaría N
-fichajes y M jornadas…` o con `ABORTARÍA: …`.
-
-### Comprobar el cálculo contra la clase Java
-
-```bash
-scripts/asp56/verify-calculator.sh   # ATT_REPO=<clon de attendance-service> si no está al lado
-```
-
-Saca `WorkDayCalculator`, `TimeEntry` y sus enums de aspavi-attendance-service
-(`origin/main`, la imagen desplegada), los compila con Lombok, JPA y
-spring-context de `~/.m2`, genera el plan con `plan.py` sobre
-`scripts/asp56/fixture/` (un calendario y unas ausencias como los de acme)
-con 37, 40 y 20 h semanales, y pasa **todos** los días por la clase Java con
-los fichajes desordenados. Comprueba también la hora de Madrid de `plan.py`
-contra `zoneinfo` en cada día de 2026. No toca ninguna base ni el clúster.
 
 
 ## Copias por tenant (ASP-43)
