@@ -19,7 +19,7 @@ spec:
         - name: ghcr-credentials
       containers:
         - name: iam-service
-          image: ghcr.io/aspavi/aspavi-iam-service:main-d009381
+          image: ghcr.io/aspavi/aspavi-iam-service:main-9c93b39
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
