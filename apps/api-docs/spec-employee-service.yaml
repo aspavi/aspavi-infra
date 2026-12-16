@@ -67,24 +67,30 @@ data:
     : {\n                  \"$ref\": \"#/components/schemas/EmployeeResponse\"\n \
     \               }\n              }\n            }\n          },\n          \"\
     409\": {\n            \"description\": \"New email already in use within this\
-    \ tenant\",\n            \"content\": {\n              \"*/*\": {\n          \
-    \      \"schema\": {\n                  \"$ref\": \"#/components/schemas/EmployeeResponse\"\
-    \n                }\n              }\n            }\n          }\n        },\n\
-    \        \"security\": [\n          {\n            \"bearerAuth\": []\n      \
-    \    }\n        ]\n      },\n      \"delete\": {\n        \"tags\": [\n      \
-    \    \"Employees\"\n        ],\n        \"summary\": \"Delete an employee\",\n\
-    \        \"description\": \"Deletes the employee if it belongs to the authenticated\
-    \ tenant\",\n        \"operationId\": \"deleteEmployee\",\n        \"parameters\"\
-    : [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\"\
-    ,\n            \"description\": \"Employee UUID\",\n            \"required\":\
-    \ true,\n            \"schema\": {\n              \"type\": \"string\",\n    \
-    \          \"format\": \"uuid\"\n            }\n          }\n        ],\n    \
-    \    \"responses\": {\n          \"404\": {\n            \"description\": \"Employee\
-    \ not found\"\n          },\n          \"401\": {\n            \"description\"\
-    : \"Missing or invalid JWT token\"\n          },\n          \"204\": {\n     \
-    \       \"description\": \"Employee deleted successfully\"\n          }\n    \
-    \    },\n        \"security\": [\n          {\n            \"bearerAuth\": []\n\
-    \          }\n        ]\n      }\n    },\n    \"/api/v1/employees/{employeeId}/document-categories/{categoryId}\"\
+    \ tenant (CONFLICT), or the access email is another employee's access email (ACCESS_EMAIL_TAKEN)\"\
+    ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    : {\n                  \"$ref\": \"#/components/schemas/EmployeeResponse\"\n \
+    \               }\n              }\n            }\n          },\n          \"\
+    422\": {\n            \"description\": \"The chosen access email source is empty\
+    \ while the other email has a value (ACCESS_EMAIL_SOURCE_EMPTY)\",\n         \
+    \   \"content\": {\n              \"*/*\": {\n                \"schema\": {\n\
+    \                  \"$ref\": \"#/components/schemas/EmployeeResponse\"\n     \
+    \           }\n              }\n            }\n          }\n        },\n     \
+    \   \"security\": [\n          {\n            \"bearerAuth\": []\n          }\n\
+    \        ]\n      },\n      \"delete\": {\n        \"tags\": [\n          \"Employees\"\
+    \n        ],\n        \"summary\": \"Delete an employee\",\n        \"description\"\
+    : \"Deletes the employee if it belongs to the authenticated tenant\",\n      \
+    \  \"operationId\": \"deleteEmployee\",\n        \"parameters\": [\n         \
+    \ {\n            \"name\": \"id\",\n            \"in\": \"path\",\n          \
+    \  \"description\": \"Employee UUID\",\n            \"required\": true,\n    \
+    \        \"schema\": {\n              \"type\": \"string\",\n              \"\
+    format\": \"uuid\"\n            }\n          }\n        ],\n        \"responses\"\
+    : {\n          \"404\": {\n            \"description\": \"Employee not found\"\
+    \n          },\n          \"401\": {\n            \"description\": \"Missing or\
+    \ invalid JWT token\"\n          },\n          \"204\": {\n            \"description\"\
+    : \"Employee deleted successfully\"\n          }\n        },\n        \"security\"\
+    : [\n          {\n            \"bearerAuth\": []\n          }\n        ]\n   \
+    \   }\n    },\n    \"/api/v1/employees/{employeeId}/document-categories/{categoryId}\"\
     : {\n      \"put\": {\n        \"tags\": [\n          \"Document Categories\"\n\
     \        ],\n        \"summary\": \"Update a custom document category\",\n   \
     \     \"description\": \"Updates a custom category (partial update). Only non-null\
@@ -340,16 +346,22 @@ data:
     : \"Validation error in request body\",\n            \"content\": {\n        \
     \      \"*/*\": {\n                \"schema\": {\n                  \"$ref\":\
     \ \"#/components/schemas/EmployeeResponse\"\n                }\n             \
-    \ }\n            }\n          },\n          \"409\": {\n            \"description\"\
-    : \"Email already exists for this tenant\",\n            \"content\": {\n    \
-    \          \"*/*\": {\n                \"schema\": {\n                  \"$ref\"\
-    : \"#/components/schemas/EmployeeResponse\"\n                }\n             \
     \ }\n            }\n          },\n          \"401\": {\n            \"description\"\
     : \"Missing or invalid JWT token\",\n            \"content\": {\n            \
     \  \"*/*\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/EmployeeResponse\"\
     \n                }\n              }\n            }\n          },\n          \"\
     201\": {\n            \"description\": \"Employee created successfully\",\n  \
     \          \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    : {\n                  \"$ref\": \"#/components/schemas/EmployeeResponse\"\n \
+    \               }\n              }\n            }\n          },\n          \"\
+    422\": {\n            \"description\": \"The chosen access email source is empty\
+    \ while the other email has a value (ACCESS_EMAIL_SOURCE_EMPTY)\",\n         \
+    \   \"content\": {\n              \"*/*\": {\n                \"schema\": {\n\
+    \                  \"$ref\": \"#/components/schemas/EmployeeResponse\"\n     \
+    \           }\n              }\n            }\n          },\n          \"409\"\
+    : {\n            \"description\": \"Email already exists for this tenant (CONFLICT),\
+    \ or the access email is another employee's access email (ACCESS_EMAIL_TAKEN)\"\
+    ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
     : {\n                  \"$ref\": \"#/components/schemas/EmployeeResponse\"\n \
     \               }\n              }\n            }\n          }\n        },\n \
     \       \"security\": [\n          {\n            \"bearerAuth\": []\n       \
@@ -699,7 +711,9 @@ data:
     \ pageable params: ?page=0&size=20&sort=lastName,asc. Optional ?search= filters\
     \ across firstName, lastName, email and department. Optional ?email= keeps only\
     \ the employee whose email is exactly that one, ignoring case (at most one per\
-    \ tenant; an empty value matches no one).\",\n        \"operationId\": \"getEmployeesPaginated\"\
+    \ tenant; an empty value matches no one). Optional ?accessEmail= does the same\
+    \ with the access email (the login, corporate or personal per accessEmailSource).\
+    \ Filters combine with AND.\",\n        \"operationId\": \"getEmployeesPaginated\"\
     ,\n        \"parameters\": [\n          {\n            \"name\": \"pageable\"\
     ,\n            \"in\": \"query\",\n            \"required\": true,\n         \
     \   \"schema\": {\n              \"$ref\": \"#/components/schemas/Pageable\"\n\
@@ -710,10 +724,14 @@ data:
     \        }\n          },\n          {\n            \"name\": \"email\",\n    \
     \        \"in\": \"query\",\n            \"description\": \"Exact email, case-insensitive\"\
     ,\n            \"required\": false,\n            \"schema\": {\n             \
-    \ \"type\": \"string\"\n            }\n          }\n        ],\n        \"responses\"\
-    : {\n          \"403\": {\n            \"description\": \"Missing employee:read\
-    \ permission\",\n            \"content\": {\n              \"*/*\": {\n      \
-    \          \"schema\": {\n                  \"$ref\": \"#/components/schemas/PageEmployeeResponse\"\
+    \ \"type\": \"string\"\n            }\n          },\n          {\n           \
+    \ \"name\": \"accessEmail\",\n            \"in\": \"query\",\n            \"description\"\
+    : \"Exact access email (login), case-insensitive\",\n            \"required\"\
+    : false,\n            \"schema\": {\n              \"type\": \"string\"\n    \
+    \        }\n          }\n        ],\n        \"responses\": {\n          \"403\"\
+    : {\n            \"description\": \"Missing employee:read permission\",\n    \
+    \        \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    : {\n                  \"$ref\": \"#/components/schemas/PageEmployeeResponse\"\
     \n                }\n              }\n            }\n          },\n          \"\
     401\": {\n            \"description\": \"Missing or invalid JWT token\",\n   \
     \         \"content\": {\n              \"*/*\": {\n                \"schema\"\
@@ -866,55 +884,61 @@ data:
     \          \"personalEmail\": {\n            \"maxLength\": 100,\n           \
     \ \"minLength\": 0,\n            \"type\": \"string\"\n          },\n        \
     \  \"personalPhone\": {\n            \"maxLength\": 20,\n            \"minLength\"\
-    : 0,\n            \"type\": \"string\"\n          },\n          \"addressStreet\"\
-    : {\n            \"maxLength\": 150,\n            \"minLength\": 0,\n        \
-    \    \"type\": \"string\"\n          },\n          \"addressCity\": {\n      \
-    \      \"maxLength\": 100,\n            \"minLength\": 0,\n            \"type\"\
-    : \"string\"\n          },\n          \"addressProvince\": {\n            \"maxLength\"\
-    : 100,\n            \"minLength\": 0,\n            \"type\": \"string\"\n    \
-    \      },\n          \"addressPostal\": {\n            \"maxLength\": 10,\n  \
+    : 0,\n            \"type\": \"string\"\n          },\n          \"accessEmailSource\"\
+    : {\n            \"type\": \"string\",\n            \"enum\": [\n            \
+    \  \"CORPORATE\",\n              \"PERSONAL\"\n            ]\n          },\n \
+    \         \"addressStreet\": {\n            \"maxLength\": 150,\n            \"\
+    minLength\": 0,\n            \"type\": \"string\"\n          },\n          \"\
+    addressCity\": {\n            \"maxLength\": 100,\n            \"minLength\":\
+    \ 0,\n            \"type\": \"string\"\n          },\n          \"addressProvince\"\
+    : {\n            \"maxLength\": 100,\n            \"minLength\": 0,\n        \
+    \    \"type\": \"string\"\n          },\n          \"addressPostal\": {\n    \
+    \        \"maxLength\": 10,\n            \"minLength\": 0,\n            \"type\"\
+    : \"string\"\n          },\n          \"addressCountry\": {\n            \"maxLength\"\
+    : 60,\n            \"minLength\": 0,\n            \"type\": \"string\"\n     \
+    \     },\n          \"emergencyName\": {\n            \"maxLength\": 150,\n  \
     \          \"minLength\": 0,\n            \"type\": \"string\"\n          },\n\
-    \          \"addressCountry\": {\n            \"maxLength\": 60,\n           \
-    \ \"minLength\": 0,\n            \"type\": \"string\"\n          },\n        \
-    \  \"emergencyName\": {\n            \"maxLength\": 150,\n            \"minLength\"\
-    : 0,\n            \"type\": \"string\"\n          },\n          \"emergencyRelation\"\
-    : {\n            \"maxLength\": 60,\n            \"minLength\": 0,\n         \
-    \   \"type\": \"string\"\n          },\n          \"emergencyPhone\": {\n    \
-    \        \"maxLength\": 20,\n            \"minLength\": 0,\n            \"type\"\
-    : \"string\"\n          },\n          \"workMode\": {\n            \"type\": \"\
-    string\",\n            \"enum\": [\n              \"ONSITE\",\n              \"\
-    HYBRID\",\n              \"REMOTE\"\n            ]\n          }\n        }\n \
-    \     },\n      \"EmployeeResponse\": {\n        \"type\": \"object\",\n     \
-    \   \"properties\": {\n          \"id\": {\n            \"type\": \"string\",\n\
-    \            \"format\": \"uuid\"\n          },\n          \"firstName\": {\n\
-    \            \"type\": \"string\"\n          },\n          \"lastName\": {\n \
-    \           \"type\": \"string\"\n          },\n          \"email\": {\n     \
-    \       \"type\": \"string\"\n          },\n          \"department\": {\n    \
-    \        \"type\": \"string\"\n          },\n          \"hireDate\": {\n     \
-    \       \"type\": \"string\",\n            \"format\": \"date\"\n          },\n\
-    \          \"seniorityDate\": {\n            \"type\": \"string\",\n         \
-    \   \"format\": \"date\"\n          },\n          \"seniorityYears\": {\n    \
-    \        \"type\": \"number\"\n          },\n          \"status\": {\n       \
-    \     \"type\": \"string\"\n          },\n          \"terminationDate\": {\n \
-    \           \"type\": \"string\",\n            \"format\": \"date\"\n        \
-    \  },\n          \"phone\": {\n            \"type\": \"string\"\n          },\n\
-    \          \"address\": {\n            \"type\": \"string\",\n            \"deprecated\"\
-    : true\n          },\n          \"workCenterId\": {\n            \"type\": \"\
-    string\",\n            \"format\": \"uuid\"\n          },\n          \"jobPositionId\"\
+    \          \"emergencyRelation\": {\n            \"maxLength\": 60,\n        \
+    \    \"minLength\": 0,\n            \"type\": \"string\"\n          },\n     \
+    \     \"emergencyPhone\": {\n            \"maxLength\": 20,\n            \"minLength\"\
+    : 0,\n            \"type\": \"string\"\n          },\n          \"workMode\":\
+    \ {\n            \"type\": \"string\",\n            \"enum\": [\n            \
+    \  \"ONSITE\",\n              \"HYBRID\",\n              \"REMOTE\"\n        \
+    \    ]\n          }\n        }\n      },\n      \"EmployeeResponse\": {\n    \
+    \    \"type\": \"object\",\n        \"properties\": {\n          \"id\": {\n \
+    \           \"type\": \"string\",\n            \"format\": \"uuid\"\n        \
+    \  },\n          \"firstName\": {\n            \"type\": \"string\"\n        \
+    \  },\n          \"lastName\": {\n            \"type\": \"string\"\n         \
+    \ },\n          \"email\": {\n            \"type\": \"string\"\n          },\n\
+    \          \"department\": {\n            \"type\": \"string\"\n          },\n\
+    \          \"hireDate\": {\n            \"type\": \"string\",\n            \"\
+    format\": \"date\"\n          },\n          \"seniorityDate\": {\n           \
+    \ \"type\": \"string\",\n            \"format\": \"date\"\n          },\n    \
+    \      \"seniorityYears\": {\n            \"type\": \"number\"\n          },\n\
+    \          \"status\": {\n            \"type\": \"string\"\n          },\n   \
+    \       \"terminationDate\": {\n            \"type\": \"string\",\n          \
+    \  \"format\": \"date\"\n          },\n          \"phone\": {\n            \"\
+    type\": \"string\"\n          },\n          \"address\": {\n            \"type\"\
+    : \"string\",\n            \"deprecated\": true\n          },\n          \"workCenterId\"\
     : {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n   \
-    \       },\n          \"birthDate\": {\n            \"type\": \"string\",\n  \
-    \          \"format\": \"date\"\n          },\n          \"nationalId\": {\n \
-    \           \"type\": \"string\"\n          },\n          \"socialSecurityNumber\"\
-    : {\n            \"type\": \"string\"\n          },\n          \"gender\": {\n\
-    \            \"type\": \"string\",\n            \"enum\": [\n              \"\
-    FEMALE\",\n              \"MALE\",\n              \"OTHER\",\n              \"\
-    UNDISCLOSED\"\n            ]\n          },\n          \"maritalStatus\": {\n \
-    \           \"type\": \"string\",\n            \"enum\": [\n              \"SINGLE\"\
-    ,\n              \"MARRIED\",\n              \"PARTNER\",\n              \"DIVORCED\"\
-    ,\n              \"WIDOWED\"\n            ]\n          },\n          \"nationality\"\
-    : {\n            \"type\": \"string\"\n          },\n          \"preferredName\"\
-    : {\n            \"type\": \"string\"\n          },\n          \"personalEmail\"\
-    : {\n            \"type\": \"string\"\n          },\n          \"personalPhone\"\
+    \       },\n          \"jobPositionId\": {\n            \"type\": \"string\",\n\
+    \            \"format\": \"uuid\"\n          },\n          \"birthDate\": {\n\
+    \            \"type\": \"string\",\n            \"format\": \"date\"\n       \
+    \   },\n          \"nationalId\": {\n            \"type\": \"string\"\n      \
+    \    },\n          \"socialSecurityNumber\": {\n            \"type\": \"string\"\
+    \n          },\n          \"gender\": {\n            \"type\": \"string\",\n \
+    \           \"enum\": [\n              \"FEMALE\",\n              \"MALE\",\n\
+    \              \"OTHER\",\n              \"UNDISCLOSED\"\n            ]\n    \
+    \      },\n          \"maritalStatus\": {\n            \"type\": \"string\",\n\
+    \            \"enum\": [\n              \"SINGLE\",\n              \"MARRIED\"\
+    ,\n              \"PARTNER\",\n              \"DIVORCED\",\n              \"WIDOWED\"\
+    \n            ]\n          },\n          \"nationality\": {\n            \"type\"\
+    : \"string\"\n          },\n          \"preferredName\": {\n            \"type\"\
+    : \"string\"\n          },\n          \"personalEmail\": {\n            \"type\"\
+    : \"string\"\n          },\n          \"personalPhone\": {\n            \"type\"\
+    : \"string\"\n          },\n          \"accessEmailSource\": {\n            \"\
+    type\": \"string\",\n            \"enum\": [\n              \"CORPORATE\",\n \
+    \             \"PERSONAL\"\n            ]\n          },\n          \"accessEmail\"\
     : {\n            \"type\": \"string\"\n          },\n          \"addressStreet\"\
     : {\n            \"type\": \"string\"\n          },\n          \"addressCity\"\
     : {\n            \"type\": \"string\"\n          },\n          \"addressProvince\"\
@@ -1067,23 +1091,23 @@ data:
     \           \"format\": \"date-time\"\n          },\n          \"updatedAt\":\
     \ {\n            \"type\": \"string\",\n            \"format\": \"date-time\"\n\
     \          }\n        }\n      },\n      \"EmployeeCreateRequest\": {\n      \
-    \  \"required\": [\n          \"email\",\n          \"firstName\",\n         \
-    \ \"hireDate\",\n          \"lastName\"\n        ],\n        \"type\": \"object\"\
-    ,\n        \"properties\": {\n          \"firstName\": {\n            \"maxLength\"\
-    : 100,\n            \"minLength\": 0,\n            \"type\": \"string\"\n    \
-    \      },\n          \"lastName\": {\n            \"maxLength\": 100,\n      \
-    \      \"minLength\": 0,\n            \"type\": \"string\"\n          },\n   \
-    \       \"email\": {\n            \"maxLength\": 100,\n            \"minLength\"\
-    : 0,\n            \"type\": \"string\"\n          },\n          \"department\"\
-    : {\n            \"maxLength\": 100,\n            \"minLength\": 0,\n        \
-    \    \"type\": \"string\"\n          },\n          \"hireDate\": {\n         \
-    \   \"type\": \"string\",\n            \"format\": \"date\"\n          },\n  \
-    \        \"seniorityDate\": {\n            \"type\": \"string\",\n           \
-    \ \"format\": \"date\"\n          },\n          \"phone\": {\n            \"maxLength\"\
-    : 20,\n            \"minLength\": 0,\n            \"type\": \"string\"\n     \
-    \     },\n          \"address\": {\n            \"maxLength\": 255,\n        \
-    \    \"minLength\": 0,\n            \"type\": \"string\",\n            \"deprecated\"\
-    : true\n          },\n          \"status\": {\n            \"pattern\": \"^(ACTIVE|INACTIVE|ON_LEAVE)$\"\
+    \  \"required\": [\n          \"firstName\",\n          \"hireDate\",\n      \
+    \    \"lastName\"\n        ],\n        \"type\": \"object\",\n        \"properties\"\
+    : {\n          \"firstName\": {\n            \"maxLength\": 100,\n           \
+    \ \"minLength\": 0,\n            \"type\": \"string\"\n          },\n        \
+    \  \"lastName\": {\n            \"maxLength\": 100,\n            \"minLength\"\
+    : 0,\n            \"type\": \"string\"\n          },\n          \"email\": {\n\
+    \            \"maxLength\": 100,\n            \"minLength\": 0,\n            \"\
+    type\": \"string\"\n          },\n          \"department\": {\n            \"\
+    maxLength\": 100,\n            \"minLength\": 0,\n            \"type\": \"string\"\
+    \n          },\n          \"hireDate\": {\n            \"type\": \"string\",\n\
+    \            \"format\": \"date\"\n          },\n          \"seniorityDate\":\
+    \ {\n            \"type\": \"string\",\n            \"format\": \"date\"\n   \
+    \       },\n          \"phone\": {\n            \"maxLength\": 20,\n         \
+    \   \"minLength\": 0,\n            \"type\": \"string\"\n          },\n      \
+    \    \"address\": {\n            \"maxLength\": 255,\n            \"minLength\"\
+    : 0,\n            \"type\": \"string\",\n            \"deprecated\": true\n  \
+    \        },\n          \"status\": {\n            \"pattern\": \"^(ACTIVE|INACTIVE|ON_LEAVE)$\"\
     ,\n            \"type\": \"string\"\n          },\n          \"terminationDate\"\
     : {\n            \"type\": \"string\",\n            \"format\": \"date\"\n   \
     \       },\n          \"workCenterId\": {\n            \"type\": \"string\",\n\
@@ -1107,42 +1131,44 @@ data:
     \          \"personalEmail\": {\n            \"maxLength\": 100,\n           \
     \ \"minLength\": 0,\n            \"type\": \"string\"\n          },\n        \
     \  \"personalPhone\": {\n            \"maxLength\": 20,\n            \"minLength\"\
-    : 0,\n            \"type\": \"string\"\n          },\n          \"addressStreet\"\
-    : {\n            \"maxLength\": 150,\n            \"minLength\": 0,\n        \
-    \    \"type\": \"string\"\n          },\n          \"addressCity\": {\n      \
-    \      \"maxLength\": 100,\n            \"minLength\": 0,\n            \"type\"\
-    : \"string\"\n          },\n          \"addressProvince\": {\n            \"maxLength\"\
-    : 100,\n            \"minLength\": 0,\n            \"type\": \"string\"\n    \
-    \      },\n          \"addressPostal\": {\n            \"maxLength\": 10,\n  \
+    : 0,\n            \"type\": \"string\"\n          },\n          \"accessEmailSource\"\
+    : {\n            \"type\": \"string\",\n            \"enum\": [\n            \
+    \  \"CORPORATE\",\n              \"PERSONAL\"\n            ]\n          },\n \
+    \         \"addressStreet\": {\n            \"maxLength\": 150,\n            \"\
+    minLength\": 0,\n            \"type\": \"string\"\n          },\n          \"\
+    addressCity\": {\n            \"maxLength\": 100,\n            \"minLength\":\
+    \ 0,\n            \"type\": \"string\"\n          },\n          \"addressProvince\"\
+    : {\n            \"maxLength\": 100,\n            \"minLength\": 0,\n        \
+    \    \"type\": \"string\"\n          },\n          \"addressPostal\": {\n    \
+    \        \"maxLength\": 10,\n            \"minLength\": 0,\n            \"type\"\
+    : \"string\"\n          },\n          \"addressCountry\": {\n            \"maxLength\"\
+    : 60,\n            \"minLength\": 0,\n            \"type\": \"string\"\n     \
+    \     },\n          \"emergencyName\": {\n            \"maxLength\": 150,\n  \
     \          \"minLength\": 0,\n            \"type\": \"string\"\n          },\n\
-    \          \"addressCountry\": {\n            \"maxLength\": 60,\n           \
-    \ \"minLength\": 0,\n            \"type\": \"string\"\n          },\n        \
-    \  \"emergencyName\": {\n            \"maxLength\": 150,\n            \"minLength\"\
-    : 0,\n            \"type\": \"string\"\n          },\n          \"emergencyRelation\"\
-    : {\n            \"maxLength\": 60,\n            \"minLength\": 0,\n         \
-    \   \"type\": \"string\"\n          },\n          \"emergencyPhone\": {\n    \
-    \        \"maxLength\": 20,\n            \"minLength\": 0,\n            \"type\"\
-    : \"string\"\n          },\n          \"workMode\": {\n            \"type\": \"\
-    string\",\n            \"enum\": [\n              \"ONSITE\",\n              \"\
-    HYBRID\",\n              \"REMOTE\"\n            ]\n          }\n        }\n \
-    \     },\n      \"EmployeeReportingRequest\": {\n        \"required\": [\n   \
-    \       \"employeeId\",\n          \"managerId\"\n        ],\n        \"type\"\
-    : \"object\",\n        \"properties\": {\n          \"employeeId\": {\n      \
-    \      \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n\
-    \          \"managerId\": {\n            \"type\": \"string\",\n            \"\
-    format\": \"uuid\"\n          },\n          \"kind\": {\n            \"pattern\"\
-    : \"^(DIRECT|FUNCTIONAL|DOTTED)$\",\n            \"type\": \"string\"\n      \
-    \    },\n          \"isPrimary\": {\n            \"type\": \"boolean\"\n     \
-    \     },\n          \"canApproveTimeoff\": {\n            \"type\": \"boolean\"\
-    \n          },\n          \"startedAt\": {\n            \"type\": \"string\",\n\
-    \            \"format\": \"date\"\n          }\n        }\n      },\n      \"\
-    Pageable\": {\n        \"type\": \"object\",\n        \"properties\": {\n    \
-    \      \"page\": {\n            \"minimum\": 0,\n            \"type\": \"integer\"\
-    ,\n            \"format\": \"int32\"\n          },\n          \"size\": {\n  \
-    \          \"minimum\": 1,\n            \"type\": \"integer\",\n            \"\
-    format\": \"int32\"\n          },\n          \"sort\": {\n            \"type\"\
-    : \"array\",\n            \"items\": {\n              \"type\": \"string\"\n \
-    \           }\n          }\n        }\n      },\n      \"PageEmployeeResponse\"\
+    \          \"emergencyRelation\": {\n            \"maxLength\": 60,\n        \
+    \    \"minLength\": 0,\n            \"type\": \"string\"\n          },\n     \
+    \     \"emergencyPhone\": {\n            \"maxLength\": 20,\n            \"minLength\"\
+    : 0,\n            \"type\": \"string\"\n          },\n          \"workMode\":\
+    \ {\n            \"type\": \"string\",\n            \"enum\": [\n            \
+    \  \"ONSITE\",\n              \"HYBRID\",\n              \"REMOTE\"\n        \
+    \    ]\n          }\n        }\n      },\n      \"EmployeeReportingRequest\":\
+    \ {\n        \"required\": [\n          \"employeeId\",\n          \"managerId\"\
+    \n        ],\n        \"type\": \"object\",\n        \"properties\": {\n     \
+    \     \"employeeId\": {\n            \"type\": \"string\",\n            \"format\"\
+    : \"uuid\"\n          },\n          \"managerId\": {\n            \"type\": \"\
+    string\",\n            \"format\": \"uuid\"\n          },\n          \"kind\"\
+    : {\n            \"pattern\": \"^(DIRECT|FUNCTIONAL|DOTTED)$\",\n            \"\
+    type\": \"string\"\n          },\n          \"isPrimary\": {\n            \"type\"\
+    : \"boolean\"\n          },\n          \"canApproveTimeoff\": {\n            \"\
+    type\": \"boolean\"\n          },\n          \"startedAt\": {\n            \"\
+    type\": \"string\",\n            \"format\": \"date\"\n          }\n        }\n\
+    \      },\n      \"Pageable\": {\n        \"type\": \"object\",\n        \"properties\"\
+    : {\n          \"page\": {\n            \"minimum\": 0,\n            \"type\"\
+    : \"integer\",\n            \"format\": \"int32\"\n          },\n          \"\
+    size\": {\n            \"minimum\": 1,\n            \"type\": \"integer\",\n \
+    \           \"format\": \"int32\"\n          },\n          \"sort\": {\n     \
+    \       \"type\": \"array\",\n            \"items\": {\n              \"type\"\
+    : \"string\"\n            }\n          }\n        }\n      },\n      \"PageEmployeeResponse\"\
     : {\n        \"type\": \"object\",\n        \"properties\": {\n          \"totalElements\"\
     : {\n            \"type\": \"integer\",\n            \"format\": \"int64\"\n \
     \         },\n          \"totalPages\": {\n            \"type\": \"integer\",\n\
@@ -1154,18 +1180,18 @@ data:
     \ \"integer\",\n            \"format\": \"int32\"\n          },\n          \"\
     pageable\": {\n            \"$ref\": \"#/components/schemas/PageableObject\"\n\
     \          },\n          \"sort\": {\n            \"$ref\": \"#/components/schemas/SortObject\"\
-    \n          },\n          \"first\": {\n            \"type\": \"boolean\"\n  \
-    \        },\n          \"last\": {\n            \"type\": \"boolean\"\n      \
-    \    },\n          \"numberOfElements\": {\n            \"type\": \"integer\"\
-    ,\n            \"format\": \"int32\"\n          },\n          \"empty\": {\n \
-    \           \"type\": \"boolean\"\n          }\n        }\n      },\n      \"\
-    PageableObject\": {\n        \"type\": \"object\",\n        \"properties\": {\n\
-    \          \"offset\": {\n            \"type\": \"integer\",\n            \"format\"\
-    : \"int64\"\n          },\n          \"paged\": {\n            \"type\": \"boolean\"\
-    \n          },\n          \"pageNumber\": {\n            \"type\": \"integer\"\
-    ,\n            \"format\": \"int32\"\n          },\n          \"pageSize\": {\n\
-    \            \"type\": \"integer\",\n            \"format\": \"int32\"\n     \
-    \     },\n          \"sort\": {\n            \"$ref\": \"#/components/schemas/SortObject\"\
+    \n          },\n          \"numberOfElements\": {\n            \"type\": \"integer\"\
+    ,\n            \"format\": \"int32\"\n          },\n          \"first\": {\n \
+    \           \"type\": \"boolean\"\n          },\n          \"last\": {\n     \
+    \       \"type\": \"boolean\"\n          },\n          \"empty\": {\n        \
+    \    \"type\": \"boolean\"\n          }\n        }\n      },\n      \"PageableObject\"\
+    : {\n        \"type\": \"object\",\n        \"properties\": {\n          \"offset\"\
+    : {\n            \"type\": \"integer\",\n            \"format\": \"int64\"\n \
+    \         },\n          \"paged\": {\n            \"type\": \"boolean\"\n    \
+    \      },\n          \"pageNumber\": {\n            \"type\": \"integer\",\n \
+    \           \"format\": \"int32\"\n          },\n          \"pageSize\": {\n \
+    \           \"type\": \"integer\",\n            \"format\": \"int32\"\n      \
+    \    },\n          \"sort\": {\n            \"$ref\": \"#/components/schemas/SortObject\"\
     \n          },\n          \"unpaged\": {\n            \"type\": \"boolean\"\n\
     \          }\n        }\n      },\n      \"SortObject\": {\n        \"type\":\
     \ \"object\",\n        \"properties\": {\n          \"empty\": {\n           \
