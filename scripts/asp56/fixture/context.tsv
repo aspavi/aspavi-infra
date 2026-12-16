@@ -1,0 +1,8 @@
+tenant	acme
+employee_id	00000000-0000-4000-8000-000000000056
+hire_date	2020-09-01
+termination_date	
+contract_start	2020-09-01
+weekly_hours	37.00
+weekly_source	fixture local
+holiday_source	fixture local (calendario de la Comunitat Valenciana 2026)
