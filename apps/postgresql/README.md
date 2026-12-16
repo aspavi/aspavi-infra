@@ -20,7 +20,7 @@ clúster.
 | `legacy-roles-lockdown.sh`, `legacy-roles-lockdown-job.yaml` | Desactiva los roles sueltos (ConfigMap `postgresql-legacy-roles-lockdown-script`) |
 | `asp4-fase2-precheck.sh`, `asp4-fase2-precheck-job.yaml` | Comprobación previa de ASP-4 fase 2, solo lectura (ConfigMap `postgresql-asp4-fase2-precheck-script`) |
 | `asp55-employee-email-precheck.sh`, `asp55-employee-email-precheck-job.yaml` | Comprobación previa de V21 de employee (ASP-55), solo lectura: Job `asp55-employee-email-precheck` (ConfigMap `postgresql-asp55-employee-email-precheck-script`). Ver "Comprobación previa de V21 de employee" |
-| `asp56-fichajes/` | Fichajes de ejemplo de un empleado de acme (ASP-56): Job `asp56-fichajes-dry-run`, que no escribe (ConfigMap `postgresql-asp56-fichajes-scripts`). Ver "Fichajes de ejemplo (ASP-56)" |
+| `asp56-fichajes/` | Fichajes de ejemplo de un empleado de acme (ASP-56): Job `asp56-fichajes-carga` y sus permisos (`load-rbac.yaml`); ConfigMap `postgresql-asp56-fichajes-scripts`. Ver "Fichajes de ejemplo (ASP-56)" |
 | `tenant-backup/` | Copias diarias por tenant, cifradas, al bucket (ASP-43): CronJob `postgresql-tenant-backup`, rol `backup_reader` y su Job, `tenants.conf` y `settings.conf`. Ver "Copias por tenant" |
 
 ## Copia de seguridad puntual
@@ -550,8 +550,41 @@ Va en dos pasos, cada uno en su PR:
 
 1. **Dry-run** (`asp56-fichajes/job-dry-run.yaml`, Job
    `asp56-fichajes-dry-run`): lee, planifica y comprueba. **No escribe nada.**
-2. **Carga** (PR siguiente, tras revisar el log del dry-run): el mismo plan,
-   insertado como `attendance_app` en una sola transacción.
+2. **Carga** (`asp56-fichajes/job-carga.yaml`, Job `asp56-fichajes-carga`):
+   el mismo plan, insertado como `attendance_app` en una sola transacción.
+   Sustituye al dry-run en la kustomization.
+
+### La carga
+
+El Job `asp56-fichajes-carga` repite `read` y `plan` y cambia el último paso:
+
+- **`creds`** (init, kubectl, `load-creds.sh`): lee el Secret
+  `rrhh-system/attendance-db-app` a un `emptyDir` en memoria. El
+  ServiceAccount `asp56-fichajes-carga` (`load-rbac.yaml`) solo puede hacer
+  `get` de ese Secret.
+- **`load`** (`load.sh`), como `attendance_app` y con
+  `app.current_tenant='acme'` en la transacción, en **una** transacción:
+  1. si ya hay fichajes del empleado con la marca: `YA CARGADO`, no hace
+     nada y sale con 0 (idempotente; el hook se relanza en cada sync, y
+     `plan.py` ni siquiera planifica);
+  2. justo antes de insertar, vuelve a mirar los días del plan: si alguno ya
+     tiene fichajes o jornada (aparecidos después de la lectura), `ROLLBACK`
+     sin escribir nada;
+  3. inserta los fichajes y las jornadas del plan, cuenta lo insertado y lo
+     compara con el plan antes del `COMMIT`. Si algo falla, `ROLLBACK`.
+
+```bash
+kubectl -n rrhh-data logs job/asp56-fichajes-carga
+```
+
+Además comprueba que los fichajes de otro origen del rango siguen siendo los
+mismos que antes de insertar.
+
+Probado en local (Postgres 18.3 con las migraciones V1 y V2 de attendance) con
+un julio ya cargado como el de acme (22 días, 44 fichajes TERMINAL y 22
+jornadas): la carga respeta julio y rellena el resto, la segunda no hace nada,
+y un fichaje que aparece en un día del plan entre la lectura y la carga hace
+`ROLLBACK`. Cuando esté cargado, el Job y sus permisos se quitan en otra PR.
 
 ### Cómo funciona
 
@@ -579,6 +612,11 @@ Un Job con tres contenedores que comparten un `emptyDir` (`/work`):
   recuentos; ningún otro nombre ni email.
 - **Rango.** Lunes a viernes del 1/1 al 15/12, a partir del alta
   (`hire_date`) y hasta la baja (`termination_date`) si la tiene.
+- **Días que ya existen.** Cada día del rango en que el empleado ya tiene
+  fichajes o jornada (`work_day`), de cualquier origen, se respeta: no se
+  toca ni se rellena. El log los da por mes (días, fichajes, jornadas). Si un
+  día especial (por debajo o anomalía) cae en uno de ellos, pasa al siguiente
+  libre de lunes a jueves, y el log lo dice.
 - **Jornada.** Las `weekly_hours` del contrato vigente (contract_db); si no
   las trae, las del convenio por el `fte`. Si la media diaria llega a 7 h,
   los viernes son más cortos: de lunes a jueves 20 min más que la media y el
@@ -613,9 +651,9 @@ Un Job con tres contenedores que comparten un `emptyDir` (`/work`):
   aspavi-attendance-service; `computed_at` será el `now()` de la carga.
   `scripts/asp56/verify-calculator.sh` compila la clase Java real y compara
   todos los días del plan, campo a campo (ver más abajo).
-- **Para** (sale con 1) si el empleado ya tiene fichajes o jornadas en el
-  rango: dice cuántos, por mes y origen. Si ya hay fichajes con la marca, lo
-  avisa: la carga no haría nada.
+- **Para** (sale con 1) si el plan pisara algún día que ya tiene fichajes o
+  jornada, o si falla cualquier comprobación. Si ya hay fichajes con la
+  marca, `plan.py` no planifica nada y el Job dice `YA CARGADO` (sale con 0).
 - **Hook PostSync** de la app `postgresql`, con `backoffLimit: 0`,
   `ttlSecondsAfterFinished` de una semana y
   `terminationMessagePolicy: FallbackToLogsOnError`. Hook y no recurso

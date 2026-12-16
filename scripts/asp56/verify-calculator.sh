@@ -7,7 +7,8 @@
 #      TimeEntry.java y sus dos enums, y los compila con Lombok, la API de JPA
 #      y spring-context del repositorio local de Maven (~/.m2).
 #   2. Genera el plan con apps/postgresql/asp56-fichajes/plan.py sobre las
-#      entradas de fixture/ (calendario y ausencias como los de acme) con tres
+#      entradas de fixture/ (calendario, ausencias y los 22 días de julio que ya
+#      tienen fichajes, como en acme) con tres
 #      jornadas: 37 h (L-J 7h44 y V 6h04), 40 h (L-J 8h20 y V 6h40) y 20 h
 #      (4 h todos los días, sin pausa).
 #   3. Pasa TODOS los días de cada plan por la clase Java, con los fichajes
@@ -68,10 +69,10 @@ rc=0
 for weekly in 37.00 40.00 20.00; do
   echo "== Jornada de $weekly h/semana"
   w="$tmp/work-$weekly"; mkdir -p "$w"
-  cp "$here/fixture/holidays.tsv" "$here/fixture/absences.tsv" "$w/"
+  cp "$here/fixture/holidays.tsv" "$here/fixture/absences.tsv" "$here/fixture/existing_days.tsv" "$w/"
   sed "s/^weekly_hours	.*/weekly_hours	$weekly/" "$here/fixture/context.tsv" > "$w/context.tsv"
   WORK="$w" RANGE_FROM=2026-01-01 RANGE_TO=2026-12-15 python3 "$infra/apps/postgresql/asp56-fichajes/plan.py" > "$w/plan.log"
-  grep -E '^  (reparto|todos los días|jornadas|fichajes \(time_entry\))' "$w/plan.log"
+  grep -E '^  (reparto|todos los días|jornadas|fichajes \(time_entry\)|total: )' "$w/plan.log"
   java -cp "$tmp/classes" CalculatorCheck "$w/plan.tsv" | sed "s#$w/##" || rc=1
 done
 [ "$rc" = 0 ] && echo "OK: plan.py y WorkDayCalculator coinciden en todos los días" || echo "HAY DIFERENCIAS"

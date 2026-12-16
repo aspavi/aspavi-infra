@@ -11,10 +11,10 @@
 #     su fecha, el work_date;
 #   - comprueba lo que exigen las restricciones de time_entry y work_day
 #     (tipos, minutos >= 0, una jornada por día);
-#   - vuelve a contar los fichajes que ya tiene en el rango y los que llevan la
-#     marca.
-# Sale con 0 solo si todo cuadra y no tiene fichajes en el rango. No escribe
-# nada: no hay ni un INSERT en este script.
+#   - vuelve a contar los fichajes que ya tiene en el rango (se respetan) y
+#     comprueba que ninguno cae en un día del plan.
+# Sale con 0 solo si todo cuadra y el plan no pisa ningún día que ya exista.
+# No escribe nada: no hay ni un INSERT en este script.
 set -eu
 
 : "${WORK:=/work}" "${TENANT:?}" "${RANGE_FROM:?}" "${RANGE_TO:?}" "${MARKER:?}" "${DRY_RUN:?}"
@@ -26,6 +26,11 @@ cat "$WORK/read.log" "$WORK/plan.log"
 
 emp=$(awk -F'\t' '$1 == "employee_id" {print $2}' "$WORK/context.tsv")
 IFS="$(printf '\t')" read -r plan_entries plan_days < "$WORK/plan.counts"
+if [ -f "$WORK/plan.skip" ]; then
+  echo "== Resultado (DRY_RUN=true: no se ha escrito nada)"
+  echo "YA CARGADO: hay fichajes con la marca; la carga no haría nada."
+  exit 0
+fi
 
 echo "== Comprobación en attendance_db (solo lectura, como $(psql -X -At -c 'SELECT current_user'))"
 res=$({
@@ -56,13 +61,17 @@ SELECT (SELECT count(*) FROM e),
        (SELECT count(*) FROM work_day WHERE tenant_id = :'t' AND employee_id = :'emp'
            AND work_date BETWEEN :'from' AND :'to'),
        (SELECT count(*) FROM time_entry WHERE tenant_id = :'t' AND employee_id = :'emp'
-           AND note = :'marker');
+           AND note = :'marker'),
+       (SELECT count(*) FROM time_entry WHERE tenant_id = :'t' AND employee_id = :'emp'
+           AND work_date IN (SELECT work_date::date FROM w)),
+       (SELECT count(*) FROM work_day WHERE tenant_id = :'t' AND employee_id = :'emp'
+           AND work_date IN (SELECT work_date::date FROM w));
 COMMIT;
 SQL
 } | psql -X -q -At -F '|' -v ON_ERROR_STOP=1 \
       -v t="$TENANT" -v emp="$emp" -v from="$RANGE_FROM" -v to="$RANGE_TO" -v marker="$MARKER")
 IFS='|' read -r n_e bad_local bad_date bad_kind weekend n_w dup_days bad_min orphan open anom \
-  ex_entries ex_days ex_marker <<EOF
+  ex_entries ex_days ex_marker clash_e clash_d <<EOF
 $res
 EOF
 echo "  fichajes planificados: $n_e (plan.py: $plan_entries); jornadas: $n_w (plan.py: $plan_days)"
@@ -73,6 +82,7 @@ echo "  jornadas repetidas: $dup_days; minutos negativos o saldo mal calculado: 
 echo "  fichajes sin su jornada: $orphan; jornadas abiertas: $open; con anomalía: $anom"
 echo "  ya en attendance_db: $ex_entries fichajes y $ex_days jornadas en el rango;" \
   "$ex_marker fichajes con la marca"
+echo "  en los días del plan: $clash_e fichajes y $clash_d jornadas (tienen que ser 0)"
 
 echo "== Resultado (DRY_RUN=true: no se ha escrito nada)"
 rc=0
@@ -83,10 +93,9 @@ fail() { echo "ABORTARÍA: $*"; rc=1; }
   fail "las filas planificadas no cumplen lo que piden las tablas"
 [ "$open" = 0 ] || fail "hay jornadas abiertas en el plan"
 [ "$ex_marker" = 0 ] || echo "AVISO: ya hay $ex_marker fichajes con la marca: la carga no haría nada (es idempotente)"
-[ "$ex_entries" = 0 ] || fail "el empleado ya tiene $ex_entries fichajes en el rango ($RANGE_FROM a $RANGE_TO)"
-[ "$ex_days" = 0 ] || fail "el empleado ya tiene $ex_days jornadas (work_day) en el rango"
+[ "$clash_e" = 0 ] && [ "$clash_d" = 0 ] || fail "el plan pisa días que ya tienen fichajes o jornada"
 if [ "$rc" = 0 ]; then
   echo "OK: la carga insertaría $n_e fichajes y $n_w jornadas para el employee_id $emp en '$TENANT'," \
-    "en una transacción."
+    "en una transacción; respeta los $ex_entries fichajes y $ex_days jornadas que ya tiene en el rango."
 fi
 exit $rc

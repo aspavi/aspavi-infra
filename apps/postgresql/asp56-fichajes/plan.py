@@ -10,8 +10,11 @@ Lee lo que dejó read.sh en $WORK y genera, sin tocar ninguna base:
 
 Reglas (ver README.md, "Fichajes de ejemplo (ASP-56)"):
   - Lunes a viernes del rango, dentro del alta del empleado; se saltan los
-    festivos del calendario que le aplica y sus ausencias aprobadas (la
+    días que ya tienen fichajes o jornada (de cualquier origen: no se tocan),
+    los festivos del calendario que le aplica y sus ausencias aprobadas (la
     ausencia entera, también la de medio día).
+  - Si ya hay fichajes con la marca, no planifica nada (plan.skip): la carga
+    ya está hecha y el Job no tiene que hacer nada.
   - Jornada esperada: la semanal del contrato. Si da 7 h o más al día, los
     viernes son más cortos: de lunes a jueves 20 min más y el viernes 80 menos,
     así cada semana suma lo del contrato. Si no, todos los días igual.
@@ -247,8 +250,13 @@ def ts(x):
     return None if x is None else x.isoformat(sep=" ")
 
 
-def build(ctx, holidays, absences, rng_from, rng_to):
-    """Devuelve (días, saltados, info). Pura: la usa también la verificación."""
+def build(ctx, holidays, absences, rng_from, rng_to, existing=None):
+    """Devuelve (días, saltados, info). Pura: la usa también la verificación.
+
+    existing: {fecha: (fichajes, tiene work_day)} de lo que ya hay en
+    attendance_db; esos días se respetan y no se generan.
+    """
+    existing = existing or {}
     weekly_min = round(float(ctx["weekly_hours"]) * 60)
     daily = round(weekly_min / 5)
     if daily <= 0:
@@ -275,12 +283,14 @@ def build(ctx, holidays, absences, rng_from, rng_to):
             absent.setdefault(d, row)
             d += dt.timedelta(days=1)
 
-    workdays, skipped = [], {"holiday": [], "absence": [], "outside": 0}
+    workdays, skipped = [], {"existing": [], "holiday": [], "absence": [], "outside": 0}
     d = rng_from
     while d <= rng_to:
         if d.weekday() < 5:
             if d < lo or d > hi:
                 skipped["outside"] += 1
+            elif d in existing:
+                skipped["existing"].append(d)
             elif d in hol:
                 skipped["holiday"].append(d)
             elif d in absent:
@@ -299,14 +309,15 @@ def build(ctx, holidays, absences, rng_from, rng_to):
                 return w
         return None
 
-    for target, kind in ANOMALY_TARGETS:
+    moves = []
+    for target, kind in ANOMALY_TARGETS + [(t, "BELOW") for t in BELOW_TARGETS]:
         w = pick(target)
         if w:
             special[w] = kind
-    for target in BELOW_TARGETS:
-        w = pick(target)
-        if w:
-            special[w] = "BELOW"
+            t = dt.date.fromisoformat(target)
+            # el primer laborable de L-J desde el objetivo ya tenía fichajes: se movió
+            skipped_on_way = [e for e in skipped["existing"] if t <= e < w and e.weekday() < 4]
+            moves.append((kind, target, w, skipped_on_way))
 
     days = []
     for w in workdays:
@@ -316,8 +327,11 @@ def build(ctx, holidays, absences, rng_from, rng_to):
         res = compute([Entry(k, at) for k, at in punches])
         days.append({"date": w, "kind": kind, "expected": expected, "punches": punches,
                      "result": res, "balance": balance(res.worked_minutes, expected)})
+    overlap = [x["date"] for x in days if x["date"] in existing]
+    if overlap:
+        die(f"el plan pisa días que ya existen: {overlap[:5]}")
     info = {"weekly_min": weekly_min, "daily": daily, "exp": exp, "lo": lo, "hi": hi,
-            "hol": hol, "absent": absent}
+            "hol": hol, "absent": absent, "moves": moves}
     return days, skipped, info
 
 
@@ -334,12 +348,26 @@ def main():
     rng_to = dt.date.fromisoformat(os.environ["RANGE_TO"])
     holidays = read_tsv("holidays.tsv")
     absences = read_tsv("absences.tsv")
-    days, skipped, info = build(ctx, holidays, absences, rng_from, rng_to)
+    existing = {dt.date.fromisoformat(r[0]): (int(r[1]), r[2] == "t")
+                for r in read_tsv("existing_days.tsv")}
+    p = print
+    p(f"== Plan: tenant {ctx['tenant']}, employee_id {ctx['employee_id']}")
+    marked = int(ctx.get("existing_marker") or 0)
+    if marked > 0:
+        # Ya cargado: lo que hay en el rango es, al menos en parte, nuestro. No se
+        # planifica nada; load.sh lo vuelve a comprobar en la base y no hace nada.
+        p(f"  YA CARGADO: hay {marked} fichajes con la marca '{MARKER}'. No planifico nada.")
+        for name in ("entries.values", "workdays.values", "plan.tsv"):
+            open(os.path.join(WORK, name), "w").close()
+        with open(os.path.join(WORK, "plan.counts"), "w", encoding="utf-8") as f:
+            f.write("0\t0\n")
+        open(os.path.join(WORK, "plan.skip"), "w").close()
+        p("== Plan hecho (vacío)")
+        return
+    days, skipped, info = build(ctx, holidays, absences, rng_from, rng_to, existing)
     if not days:
         die("no sale ningún día laborable en el rango")
 
-    p = print
-    p(f"== Plan: tenant {ctx['tenant']}, employee_id {ctx['employee_id']}")
     p(f"  rango pedido: {rng_from} a {rng_to}; con el alta/baja del empleado: {info['lo']} a {info['hi']}")
     if ctx.get("contract_start") and dt.date.fromisoformat(ctx["contract_start"]) > info["lo"]:
         p(f"  AVISO: el contrato empieza el {ctx['contract_start']}, después del inicio del rango;"
@@ -361,6 +389,23 @@ def main():
                 wk = "se salta" if d.weekday() < 5 else "fin de semana"
                 p(f"  {d} {wd(d)}  {row[1]:<10} {row[2] if len(row) > 2 else ''}  ({wk})")
     p(f"  laborables que se saltan por festivo: {len(skipped['holiday'])}")
+
+    p("== Días que ya tienen fichajes o jornada: se respetan, no se rellenan")
+    if not existing:
+        p("  ninguno")
+    else:
+        by_month = {}
+        for d, (n, has_day) in sorted(existing.items()):
+            m = by_month.setdefault(d.strftime("%Y-%m"), [0, 0, 0, 0])
+            m[0] += 1
+            m[1] += n
+            m[2] += has_day
+            m[3] += d in skipped["existing"]
+        p(f"  {'mes':<8} {'días':>5} {'fichajes':>9} {'work_day':>9} {'laborables que se saltan':>25}")
+        for m, (nd, ne, nw, nl) in by_month.items():
+            p(f"  {m:<8} {nd:>5} {ne:>9} {nw:>9} {nl:>25}")
+        p(f"  total: {len(existing)} días, {sum(n for n, _ in existing.values())} fichajes;"
+          f" laborables que se saltan por esto: {len(skipped['existing'])}")
 
     p("== Ausencias aprobadas en el rango")
     if not absences:
@@ -385,7 +430,11 @@ def main():
     tot_w = sum(d["result"].worked_minutes for d in days)
     tot_e = sum(d["expected"] for d in days)
     p(f"  total trabajado {hm(tot_w)}, esperado {hm(tot_e)}, saldo {hm(tot_w - tot_e)}")
-    p("  días especiales:")
+    p("  días especiales (objetivo -> día elegido):")
+    for kind, target, w, way in info["moves"]:
+        note = f"  movido: {', '.join(map(str, way))} ya tenía(n) fichajes" if way else ""
+        p(f"    {kind:<15} {target} -> {w}{note}")
+    p("  y quedan así:")
     for d in days:
         if d["kind"] != "NORMAL":
             r = d["result"]
