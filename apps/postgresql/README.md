@@ -565,8 +565,11 @@ El Job `asp56-fichajes-carga` repite `read` y `plan` y cambia el último paso:
 - **`load`** (`load.sh`), como `attendance_app` y con
   `app.current_tenant='acme'` en la transacción, en **una** transacción:
   1. si ya hay fichajes del empleado con la marca: `YA CARGADO`, no hace
-     nada y sale con 0 (idempotente; el hook se relanza en cada sync);
-  2. si tiene otros fichajes o jornadas en el rango: para sin escribir;
+     nada y sale con 0 (idempotente; el hook se relanza en cada sync, y
+     `plan.py` ni siquiera planifica);
+  2. justo antes de insertar, vuelve a mirar los días del plan: si alguno ya
+     tiene fichajes o jornada (aparecidos después de la lectura), `ROLLBACK`
+     sin escribir nada;
   3. inserta los fichajes y las jornadas del plan, cuenta lo insertado y lo
      compara con el plan antes del `COMMIT`. Si algo falla, `ROLLBACK`.
 
@@ -574,9 +577,14 @@ El Job `asp56-fichajes-carga` repite `read` y `plan` y cambia el último paso:
 kubectl -n rrhh-data logs job/asp56-fichajes-carga
 ```
 
-Probado en local (Postgres 18.3 con las migraciones V1 y V2 de attendance):
-primera carga, segunda (no hace nada) y con un fichaje previo (para sin
-escribir). Cuando esté cargado, el Job y sus permisos se quitan en otra PR.
+Además comprueba que los fichajes de otro origen del rango siguen siendo los
+mismos que antes de insertar.
+
+Probado en local (Postgres 18.3 con las migraciones V1 y V2 de attendance) con
+un julio ya cargado como el de acme (22 días, 44 fichajes TERMINAL y 22
+jornadas): la carga respeta julio y rellena el resto, la segunda no hace nada,
+y un fichaje que aparece en un día del plan entre la lectura y la carga hace
+`ROLLBACK`. Cuando esté cargado, el Job y sus permisos se quitan en otra PR.
 
 ### Cómo funciona
 
@@ -604,6 +612,11 @@ Un Job con tres contenedores que comparten un `emptyDir` (`/work`):
   recuentos; ningún otro nombre ni email.
 - **Rango.** Lunes a viernes del 1/1 al 15/12, a partir del alta
   (`hire_date`) y hasta la baja (`termination_date`) si la tiene.
+- **Días que ya existen.** Cada día del rango en que el empleado ya tiene
+  fichajes o jornada (`work_day`), de cualquier origen, se respeta: no se
+  toca ni se rellena. El log los da por mes (días, fichajes, jornadas). Si un
+  día especial (por debajo o anomalía) cae en uno de ellos, pasa al siguiente
+  libre de lunes a jueves, y el log lo dice.
 - **Jornada.** Las `weekly_hours` del contrato vigente (contract_db); si no
   las trae, las del convenio por el `fte`. Si la media diaria llega a 7 h,
   los viernes son más cortos: de lunes a jueves 20 min más que la media y el
@@ -638,9 +651,9 @@ Un Job con tres contenedores que comparten un `emptyDir` (`/work`):
   aspavi-attendance-service; `computed_at` será el `now()` de la carga.
   `scripts/asp56/verify-calculator.sh` compila la clase Java real y compara
   todos los días del plan, campo a campo (ver más abajo).
-- **Para** (sale con 1) si el empleado ya tiene fichajes o jornadas en el
-  rango: dice cuántos, por mes y origen. Si ya hay fichajes con la marca, lo
-  avisa: la carga no haría nada.
+- **Para** (sale con 1) si el plan pisara algún día que ya tiene fichajes o
+  jornada, o si falla cualquier comprobación. Si ya hay fichajes con la
+  marca, `plan.py` no planifica nada y el Job dice `YA CARGADO` (sale con 0).
 - **Hook PostSync** de la app `postgresql`, con `backoffLimit: 0`,
   `ttlSecondsAfterFinished` de una semana y
   `terminationMessagePolicy: FallbackToLogsOnError`. Hook y no recurso

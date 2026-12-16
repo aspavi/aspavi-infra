@@ -8,8 +8,9 @@
 ###      ya tiene en attendance_db (read.sh)
 ###   2. `plan` (init): genera los fichajes y las jornadas (plan.py)
 ###   3. `load`: como attendance_app, con app.current_tenant en la transacción:
-###      si ya hay fichajes con la marca no hace nada; si tiene otros en el
-###      rango, para; si no, inserta todo y comprueba antes del COMMIT (load.sh)
+###      si ya hay fichajes con la marca no hace nada; si no, vuelve a mirar
+###      que los días del plan sigan libres, inserta todo y comprueba antes del
+###      COMMIT (load.sh). Los días que ya tenía no se tocan.
 ### Hook PostSync de la app `postgresql`: no la deja OutOfSync al borrarse por
 ### el TTL. Se vuelve a lanzar en cada sync, y entonces no hace nada (ya
 ### cargado). Sin reintentos.

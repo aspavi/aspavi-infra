@@ -13,10 +13,11 @@
 #                            las horas del convenio si el contrato no las trae
 #   organization_db          el calendario de su centro, si no tiene asignación
 #   absence_db               sus ausencias APROBADAS en el rango
-#   attendance_db            si ya tiene fichajes o jornadas en el rango, y si
-#                            ya hay fichajes con la marca
+#   attendance_db            los días del rango en que ya tiene fichajes o
+#                            jornada (de cualquier origen: plan.py los salta),
+#                            y si ya hay fichajes con la marca
 # y deja en $WORK (emptyDir) lo que necesita plan.py: context.tsv,
-# holidays.tsv, absences.tsv, existing.tsv.
+# holidays.tsv, absences.tsv, existing.tsv, existing_days.tsv.
 #
 # El log solo lleva el tenant, el employee_id, fechas y recuentos: ni nombres
 # (salvo el nombre buscado, que ya está en el manifiesto) ni emails.
@@ -267,6 +268,18 @@ $counts
 EOF
 echo "  fichajes en el rango: $ex_entries; jornadas (work_day): $ex_days; correcciones: $ex_corr"
 echo "  fichajes con la marca '$MARKER' (cualquier fecha): $ex_marker"
+# Por día: los que ya tienen fichajes o jornada (work_day), y cuántos fichajes
+qtab attendance_db -v emp="$emp" > "$WORK/existing_days.tsv" <<'SQL'
+SELECT d, sum(entries), bool_or(has_day) FROM (
+  SELECT work_date AS d, count(*) AS entries, false AS has_day FROM time_entry
+   WHERE tenant_id = :'t' AND employee_id = :'emp' AND work_date BETWEEN :'from' AND :'to'
+   GROUP BY work_date
+  UNION ALL
+  SELECT work_date, 0, true FROM work_day
+   WHERE tenant_id = :'t' AND employee_id = :'emp' AND work_date BETWEEN :'from' AND :'to') x
+ GROUP BY d ORDER BY d;
+SQL
+echo "  días del rango con fichajes o jornada, que se respetan y no se rellenan: $(grep -c . "$WORK/existing_days.tsv" || true)"
 if [ -s "$WORK/existing.tsv" ]; then
   echo "  fichajes en el rango por mes y origen:"
   sed 's/^/    /' "$WORK/existing.tsv"
