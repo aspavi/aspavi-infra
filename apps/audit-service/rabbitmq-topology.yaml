@@ -1,0 +1,117 @@
+### =====================================================================
+### La cola de audit-service en el bus de eventos (ASP-57): el historial de
+### la ficha del empleado, una fila de audit_log por cada cambio que publica
+### employee-service (`employee.employee.changed.v1`).
+###
+### Como en events-service e iam-service, el fichero vive con el servicio
+### (ArgoCD sincroniza la cola con el consumidor que la lee) y los objetos de
+### la cola se crean en rrhh-data, junto al RabbitmqCluster.
+### =====================================================================
+apiVersion: rabbitmq.com/v1beta1
+kind: Queue
+metadata:
+  name: audit-service-employee-changes
+  namespace: rrhh-data
+spec:
+  name: audit-service.employee-changes
+  type: quorum
+  durable: true
+  autoDelete: false
+  vhost: "/"
+  arguments:
+    x-dead-letter-exchange: aspavi.events.dlx
+    ### Clave propia al rebotar, como iam-service.employee-access: la DLX es
+    ### compartida y conservaría la clave original, así que la DLQ de cualquier
+    ### otro consumidor de employee.employee.# se quedaría también con los
+    ### venenos de esta cola. La clave original queda en la cabecera x-death.
+    ###
+    ### Los argumentos de una cola quorum no se pueden cambiar después: cambiar
+    ### esto obliga a borrar y recrear la cola.
+    x-dead-letter-routing-key: audit-service.employee-changes
+    x-delivery-limit: 5
+  rabbitmqClusterReference:
+    name: rabbitmq
+
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Queue
+metadata:
+  name: audit-service-employee-changes-dlq
+  namespace: rrhh-data
+spec:
+  name: audit-service.employee-changes.dlq
+  type: quorum
+  durable: true
+  autoDelete: false
+  vhost: "/"
+  rabbitmqClusterReference:
+    name: rabbitmq
+
+---
+### Qué escucha audit: solo el evento del historial, con su clave exacta. No
+### `employee.employee.#`: los demás eventos de la ficha (status-changed,
+### deleted, access-email-changed) no son historial, y el cambio que reflejan
+### ya llega en su `changed.v1`.
+apiVersion: rabbitmq.com/v1beta1
+kind: Binding
+metadata:
+  name: audit-service-employee-changes-from-employee
+  namespace: rrhh-data
+spec:
+  vhost: "/"
+  source: aspavi.events
+  destination: audit-service.employee-changes
+  destinationType: queue
+  routingKey: "employee.employee.changed.v1"
+  rabbitmqClusterReference:
+    name: rabbitmq
+
+---
+### Solo lo que rebota de su cola, por la clave propia de arriba; no `#`.
+apiVersion: rabbitmq.com/v1beta1
+kind: Binding
+metadata:
+  name: audit-service-employee-changes-dlq
+  namespace: rrhh-data
+spec:
+  vhost: "/"
+  source: aspavi.events.dlx
+  destination: audit-service.employee-changes.dlq
+  destinationType: queue
+  routingKey: "audit-service.employee-changes"
+  rabbitmqClusterReference:
+    name: rabbitmq
+
+---
+### Credenciales de audit-service: el operador genera el Secret
+### `audit-service-user-credentials` en rrhh-system, junto al pod.
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: audit-service
+  namespace: rrhh-system
+spec:
+  tags: []
+  rabbitmqClusterReference:
+    name: rabbitmq
+    namespace: rrhh-data
+
+---
+### Solo sus dos colas, y sin `write`: consume, no publica. `configure` acotado
+### al mismo patrón por el declare pasivo con que el listener comprueba su cola
+### al arrancar (ver apps/events-service/rabbitmq-topology.yaml).
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: audit-service
+  namespace: rrhh-system
+spec:
+  vhost: "/"
+  userReference:
+    name: audit-service
+  permissions:
+    read: "^audit-service\\.employee-changes(\\.dlq)?$"
+    configure: "^audit-service\\.employee-changes(\\.dlq)?$"
+  rabbitmqClusterReference:
+    name: rabbitmq
+    namespace: rrhh-data

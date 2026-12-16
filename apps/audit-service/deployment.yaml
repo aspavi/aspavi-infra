@@ -57,6 +57,25 @@ spec:
             # Multitenancy — nombre alineado con ${KEYCLOAK_BASE_URL} en application-aspavi.yml
             - name: KEYCLOAK_BASE_URL
               value: "https://keycloak.aspavi.com"
+            # Bus de eventos (ASP-57): consume audit-service.employee-changes para
+            # el historial de la ficha. Credenciales generadas por el Messaging
+            # Topology Operator a partir del User de rabbitmq-topology.yaml: solo
+            # leer sus dos colas.
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: audit-service-user-credentials
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: audit-service-user-credentials
+                  key: password
+            # Enciende el consumidor. La cola la declara rabbitmq-topology.yaml; si
+            # no existe, el listener no arranca. Una imagen anterior a ASP-57 no
+            # lee ninguna de estas tres variables.
+            - name: EMPLOYEE_EVENTS_ENABLED
+              value: "true"
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
