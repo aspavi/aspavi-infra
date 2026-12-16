@@ -19,6 +19,7 @@ clúster.
 | `app-user-cleanup.sh`, `app-user-cleanup-job.yaml` | Limpieza final de `app_user` (ConfigMap `postgresql-app-user-cleanup-script`) |
 | `legacy-roles-lockdown.sh`, `legacy-roles-lockdown-job.yaml` | Desactiva los roles sueltos (ConfigMap `postgresql-legacy-roles-lockdown-script`) |
 | `asp4-fase2-precheck.sh`, `asp4-fase2-precheck-job.yaml` | Comprobación previa de ASP-4 fase 2, solo lectura (ConfigMap `postgresql-asp4-fase2-precheck-script`) |
+| `asp55-employee-email-precheck.sh`, `asp55-employee-email-precheck-job.yaml` | Comprobación previa de V21 de employee (ASP-55), solo lectura: Job `asp55-employee-email-precheck` (ConfigMap `postgresql-asp55-employee-email-precheck-script`). Ver "Comprobación previa de V21 de employee" |
 | `tenant-backup/` | Copias diarias por tenant, cifradas, al bucket (ASP-43): CronJob `postgresql-tenant-backup`, rol `backup_reader` y su Job, `tenants.conf` y `settings.conf`. Ver "Copias por tenant" |
 
 ## Copia de seguridad puntual
@@ -506,6 +507,33 @@ kubectl -n rrhh-data logs job/postgresql-asp4-fase2-precheck
 **Repetirla** (p. ej., antes del siguiente servicio): cambiar el nombre del
 Job (`-2`, `-3`...). Cuando un servicio ya tenga su migración nueva, su consulta
 puede fallar o dejar de tener sentido: se quita del script en esa misma PR.
+
+## Comprobación previa de V21 de employee (ASP-55)
+
+V21 de employee-service (`V21__access_email_source.sql`) añade el email de
+acceso (`access_email`, generado: el email elegido, sin espacios y en
+minúsculas) y un índice único `(tenant_id, access_email)`. Antes, su bloque
+`DO` para la migración si dentro de un tenant hay emails corporativos que solo
+se diferencian en mayúsculas o espacios. El Job `asp55-employee-email-precheck`
+(`asp55-employee-email-precheck.sh`) lanza esa consulta **antes** de desplegar.
+
+- **Solo lectura**, como el de la fase 2: superusuario (salta el RLS y el
+  `FORCE` de `employees`, cuenta todos los tenants), transacción `READ ONLY` y
+  `default_transaction_read_only=on`.
+- **El log** da, por `tenant_id`: los grupos que harían parar V21, y las filas
+  con el email corporativo con mayúsculas o espacios (informativo: no paran
+  V21). Además, la última migración de `flyway_schema_history` (tiene que ser
+  la 20). Ni emails ni ids de empleado.
+- **Al final**, `OK: V21 no parará` o `PARARÍA: N grupos`. Sale con 1 si
+  pararía, si la última migración no es la 20 o si falla una consulta.
+
+```bash
+export KUBECONFIG=~/.kube/aspavi.kubeconfig
+kubectl -n rrhh-data logs job/asp55-employee-email-precheck
+```
+
+Para repetirla, cambiar el nombre del Job (`-2`, `-3`...). Con V21 ya
+aplicada deja de tener sentido: se quita en la PR siguiente.
 
 
 ## Copias por tenant (ASP-43)

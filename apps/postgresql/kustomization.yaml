@@ -15,6 +15,7 @@ resources:
   - legacy-roles-lockdown-job.yaml
   - asp4-fase2-precheck-job.yaml
   - asp4-employee-diag-job.yaml
+  - asp55-employee-email-precheck-job.yaml
   # copias diarias por tenant al bucket (ASP-43)
   - tenant-backup/backup-reader-rbac.yaml
   - tenant-backup/backup-reader-job.yaml
@@ -50,6 +51,11 @@ configMapGenerator:
     namespace: rrhh-data
     files:
       - asp4-employee-diag.sh
+  # comprobación previa de V21 de employee (ASP-55), solo lectura
+  - name: postgresql-asp55-employee-email-precheck-script
+    namespace: rrhh-data
+    files:
+      - asp55-employee-email-precheck.sh
   # copias por tenant (ASP-43): scripts, qué tenants y dónde
   - name: postgresql-tenant-backup-scripts
     namespace: rrhh-data
