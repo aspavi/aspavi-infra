@@ -1,0 +1,70 @@
+### Comprobación previa de V21 de employee (ASP-55), SOLO LECTURA. Ver
+### README.md, "Comprobación previa de V21 de employee (ASP-55)". En employee_db,
+### como el superusuario y en una transacción READ ONLY: cuenta, por tenant, los
+### emails corporativos que solo se diferencian en mayúsculas o espacios (los que
+### harían parar V21) y mira la última migración de Flyway. Solo tenant_id y
+### recuentos; ni emails ni ids. Se ejecuta una vez; para repetirlo, -2, -3...
+### Si V21 pararía o la última migración no es la 20, el Job falla sin
+### reintentos y la app `postgresql` sale Degraded; el log dice por qué.
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: asp55-employee-email-precheck
+  namespace: rrhh-data
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: asp55-employee-email-precheck
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 70 # postgres en la imagen alpine
+        runAsGroup: 70
+        runAsNonRoot: true
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: precheck
+          image: postgres:18.3-alpine
+          command: ["sh", "/script/asp55-employee-email-precheck.sh"]
+          env:
+            - name: PGHOST
+              value: postgresql.rrhh-data.svc.cluster.local
+            - name: PGUSER
+              value: postgres
+            - name: PGDATABASE
+              value: employee_db
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgresql-helm-secrets
+                  key: postgres-password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: script
+              mountPath: /script
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: script
+          configMap:
+            name: postgresql-asp55-employee-email-precheck-script
