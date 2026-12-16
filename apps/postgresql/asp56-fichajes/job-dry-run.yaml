@@ -1,0 +1,128 @@
+### Fichajes de ejemplo (ASP-56), DRY-RUN: NO ESCRIBE NADA. Ver README.md,
+### "Fichajes de ejemplo (ASP-56)". Planifica los fichajes de ejemplo de un
+### empleado del tenant acme (1/1 a 15/12/2026) y comprueba que se podrían
+### cargar; la carga de verdad es otro Job (PR siguiente).
+###   1. `read` (init): como backup_reader (solo lectura, BYPASSRLS), el
+###      empleado, su contrato, su calendario y festivos, sus ausencias y lo que
+###      ya tiene en attendance_db (read.sh)
+###   2. `plan` (init): genera los fichajes y las jornadas (plan.py)
+###   3. `check`: contrasta el plan con el tzdb de Postgres y vuelve a contar lo
+###      que ya hay, en una transacción READ ONLY (check.sh)
+### Hook PostSync de la app `postgresql`: no la bloquea si aborta, no la deja
+### OutOfSync al borrarse por el TTL y se vuelve a lanzar en cada sync (no
+### escribe, así que da igual). Sin reintentos.
+###   kubectl -n rrhh-data logs job/asp56-fichajes-dry-run
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: asp56-fichajes-dry-run
+  namespace: rrhh-data
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  # una semana para leer el log; después Kubernetes borra el Job y su pod
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels:
+        app: asp56-fichajes
+      annotations:
+        kubectl.kubernetes.io/default-container: check
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 70 # postgres en la imagen alpine
+        runAsGroup: 70
+        runAsNonRoot: true
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: read
+          image: postgres:18.3-alpine
+          terminationMessagePolicy: FallbackToLogsOnError
+          command: ["sh", "/script/read.sh"]
+          env: &env
+            - name: DRY_RUN
+              value: "true"
+            - name: TENANT
+              value: acme
+            # se busca sin tildes, sin mayúsculas y con los espacios normalizados
+            - name: TARGET_NAME
+              value: Ana González Pérez
+            - name: RANGE_FROM
+              value: "2026-01-01"
+            - name: RANGE_TO
+              value: "2026-12-15"
+            - name: MARKER
+              value: Datos de ejemplo (ASP-56)
+            - name: PGHOST
+              value: postgresql.rrhh-data.svc.cluster.local
+            - name: PGUSER
+              value: backup_reader
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgresql-backup-reader
+                  key: password
+          securityContext: &hardened
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources: &resources
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts: &mounts
+            - name: work
+              mountPath: /work
+            - name: tmp
+              mountPath: /tmp
+            - name: script
+              mountPath: /script
+              readOnly: true
+        - name: plan
+          image: alpine/k8s:1.34.1 # python3 3.12, solo la biblioteca estándar
+          terminationMessagePolicy: FallbackToLogsOnError
+          command:
+            - sh
+            - -c
+            - rc=0; python3 /script/plan.py > /work/plan.log 2>&1 || rc=$?; cat /work/plan.log; exit $rc
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: RANGE_FROM
+              value: "2026-01-01"
+            - name: RANGE_TO
+              value: "2026-12-15"
+            - name: MARKER
+              value: Datos de ejemplo (ASP-56)
+          securityContext: *hardened
+          resources: *resources
+          volumeMounts: *mounts
+      containers:
+        - name: check
+          image: postgres:18.3-alpine
+          terminationMessagePolicy: FallbackToLogsOnError
+          command: ["sh", "/script/check.sh"]
+          env: *env
+          securityContext: *hardened
+          resources: *resources
+          volumeMounts: *mounts
+      volumes:
+        - name: work
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: tmp
+          emptyDir: {}
+        - name: script
+          configMap:
+            name: postgresql-asp56-fichajes-scripts
