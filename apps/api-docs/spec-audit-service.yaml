@@ -54,62 +54,82 @@ data:
     \ }\n            }\n          }\n        },\n        \"security\": [\n       \
     \   {\n            \"Bearer\": []\n          }\n        ]\n      }\n    },\n \
     \   \"/api/v1/audit-logs/entity/{entityId}\": {\n      \"get\": {\n        \"\
-    tags\": [\n          \"Audit Logs\"\n        ],\n        \"summary\": \"Get complete\
-    \ history of an entity\",\n        \"operationId\": \"findByEntityId\",\n    \
-    \    \"parameters\": [\n          {\n            \"name\": \"entityId\",\n   \
-    \         \"in\": \"path\",\n            \"required\": true,\n            \"schema\"\
-    : {\n              \"type\": \"string\",\n              \"format\": \"uuid\"\n\
-    \            }\n          }\n        ],\n        \"responses\": {\n          \"\
-    200\": {\n            \"description\": \"OK\",\n            \"content\": {\n \
-    \             \"*/*\": {\n                \"schema\": {\n                  \"\
-    type\": \"array\",\n                  \"items\": {\n                    \"$ref\"\
-    : \"#/components/schemas/AuditLogResponse\"\n                  }\n           \
-    \     }\n              }\n            }\n          }\n        },\n        \"security\"\
-    : [\n          {\n            \"Bearer\": []\n          }\n        ]\n      }\n\
-    \    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"AuditLogRequest\"\
-    : {\n        \"required\": [\n          \"action\",\n          \"changedBy\",\n\
-    \          \"entityId\",\n          \"entityType\"\n        ],\n        \"type\"\
-    : \"object\",\n        \"properties\": {\n          \"entityType\": {\n      \
-    \      \"type\": \"string\"\n          },\n          \"entityId\": {\n       \
-    \     \"type\": \"string\",\n            \"format\": \"uuid\"\n          },\n\
-    \          \"action\": {\n            \"type\": \"string\"\n          },\n   \
-    \       \"changedBy\": {\n            \"type\": \"string\"\n          },\n   \
-    \       \"oldValues\": {\n            \"type\": \"string\"\n          },\n   \
-    \       \"newValues\": {\n            \"type\": \"string\"\n          },\n   \
-    \       \"ipAddress\": {\n            \"type\": \"string\"\n          },\n   \
-    \       \"userAgent\": {\n            \"type\": \"string\"\n          }\n    \
-    \    }\n      },\n      \"AuditLogResponse\": {\n        \"type\": \"object\"\
-    ,\n        \"properties\": {\n          \"id\": {\n            \"type\": \"string\"\
-    ,\n            \"format\": \"uuid\"\n          },\n          \"tenantId\": {\n\
-    \            \"type\": \"string\"\n          },\n          \"entityType\": {\n\
-    \            \"type\": \"string\"\n          },\n          \"entityId\": {\n \
-    \           \"type\": \"string\",\n            \"format\": \"uuid\"\n        \
-    \  },\n          \"action\": {\n            \"type\": \"string\"\n          },\n\
-    \          \"changedBy\": {\n            \"type\": \"string\"\n          },\n\
-    \          \"changedAt\": {\n            \"type\": \"string\",\n            \"\
-    format\": \"date-time\"\n          },\n          \"oldValues\": {\n          \
-    \  \"type\": \"string\"\n          },\n          \"newValues\": {\n          \
-    \  \"type\": \"string\"\n          },\n          \"ipAddress\": {\n          \
-    \  \"type\": \"string\"\n          },\n          \"userAgent\": {\n          \
-    \  \"type\": \"string\"\n          }\n        }\n      },\n      \"PageAuditLogResponse\"\
-    : {\n        \"type\": \"object\",\n        \"properties\": {\n          \"totalElements\"\
-    : {\n            \"type\": \"integer\",\n            \"format\": \"int64\"\n \
-    \         },\n          \"totalPages\": {\n            \"type\": \"integer\",\n\
-    \            \"format\": \"int32\"\n          },\n          \"size\": {\n    \
-    \        \"type\": \"integer\",\n            \"format\": \"int32\"\n         \
-    \ },\n          \"content\": {\n            \"type\": \"array\",\n           \
-    \ \"items\": {\n              \"$ref\": \"#/components/schemas/AuditLogResponse\"\
-    \n            }\n          },\n          \"number\": {\n            \"type\":\
-    \ \"integer\",\n            \"format\": \"int32\"\n          },\n          \"\
-    pageable\": {\n            \"$ref\": \"#/components/schemas/PageableObject\"\n\
-    \          },\n          \"sort\": {\n            \"$ref\": \"#/components/schemas/SortObject\"\
-    \n          },\n          \"numberOfElements\": {\n            \"type\": \"integer\"\
-    ,\n            \"format\": \"int32\"\n          },\n          \"first\": {\n \
-    \           \"type\": \"boolean\"\n          },\n          \"last\": {\n     \
-    \       \"type\": \"boolean\"\n          },\n          \"empty\": {\n        \
-    \    \"type\": \"boolean\"\n          }\n        }\n      },\n      \"PageableObject\"\
-    : {\n        \"type\": \"object\",\n        \"properties\": {\n          \"offset\"\
-    : {\n            \"type\": \"integer\",\n            \"format\": \"int64\"\n \
+    tags\": [\n          \"Audit Logs\"\n        ],\n        \"summary\": \"Get the\
+    \ history of an entity, newest first\",\n        \"description\": \"Without page/size:\
+    \ the whole history as an array. With page and/or size: one page (page from 0,\
+    \ size 1-200, default 20).\",\n        \"operationId\": \"findByEntityId\",\n\
+    \        \"parameters\": [\n          {\n            \"name\": \"entityId\",\n\
+    \            \"in\": \"path\",\n            \"required\": true,\n            \"\
+    schema\": {\n              \"type\": \"string\",\n              \"format\": \"\
+    uuid\"\n            }\n          },\n          {\n            \"name\": \"page\"\
+    ,\n            \"in\": \"query\",\n            \"required\": false,\n        \
+    \    \"schema\": {\n              \"type\": \"integer\",\n              \"format\"\
+    : \"int32\"\n            }\n          },\n          {\n            \"name\": \"\
+    size\",\n            \"in\": \"query\",\n            \"required\": false,\n  \
+    \          \"schema\": {\n              \"type\": \"integer\",\n             \
+    \ \"format\": \"int32\"\n            }\n          }\n        ],\n        \"responses\"\
+    : {\n          \"200\": {\n            \"description\": \"OK\",\n            \"\
+    content\": {\n              \"*/*\": {\n                \"schema\": {\n      \
+    \            \"type\": \"object\"\n                }\n              }\n      \
+    \      }\n          }\n        },\n        \"security\": [\n          {\n    \
+    \        \"Bearer\": []\n          }\n        ]\n      }\n    }\n  },\n  \"components\"\
+    : {\n    \"schemas\": {\n      \"AuditLogRequest\": {\n        \"required\": [\n\
+    \          \"action\",\n          \"changedBy\",\n          \"entityId\",\n  \
+    \        \"entityType\"\n        ],\n        \"type\": \"object\",\n        \"\
+    properties\": {\n          \"entityType\": {\n            \"type\": \"string\"\
+    \n          },\n          \"entityId\": {\n            \"type\": \"string\",\n\
+    \            \"format\": \"uuid\"\n          },\n          \"action\": {\n   \
+    \         \"type\": \"string\"\n          },\n          \"changedBy\": {\n   \
+    \         \"type\": \"string\"\n          },\n          \"changedByName\": {\n\
+    \            \"maxLength\": 200,\n            \"minLength\": 0,\n            \"\
+    type\": \"string\"\n          },\n          \"changes\": {\n            \"type\"\
+    : \"array\",\n            \"items\": {\n              \"$ref\": \"#/components/schemas/FieldChange\"\
+    \n            }\n          },\n          \"oldValues\": {\n            \"type\"\
+    : \"string\"\n          },\n          \"newValues\": {\n            \"type\":\
+    \ \"string\"\n          },\n          \"ipAddress\": {\n            \"type\":\
+    \ \"string\"\n          },\n          \"userAgent\": {\n            \"type\":\
+    \ \"string\"\n          }\n        }\n      },\n      \"FieldChange\": {\n   \
+    \     \"required\": [\n          \"field\"\n        ],\n        \"type\": \"object\"\
+    ,\n        \"properties\": {\n          \"field\": {\n            \"type\": \"\
+    string\"\n          },\n          \"old\": {\n            \"type\": \"string\"\
+    \n          },\n          \"new\": {\n            \"type\": \"string\"\n     \
+    \     },\n          \"sensitive\": {\n            \"type\": \"boolean\"\n    \
+    \      }\n        }\n      },\n      \"AuditLogResponse\": {\n        \"type\"\
+    : \"object\",\n        \"properties\": {\n          \"id\": {\n            \"\
+    type\": \"string\",\n            \"format\": \"uuid\"\n          },\n        \
+    \  \"tenantId\": {\n            \"type\": \"string\"\n          },\n         \
+    \ \"entityType\": {\n            \"type\": \"string\"\n          },\n        \
+    \  \"entityId\": {\n            \"type\": \"string\",\n            \"format\"\
+    : \"uuid\"\n          },\n          \"action\": {\n            \"type\": \"string\"\
+    \n          },\n          \"changedBy\": {\n            \"type\": \"string\"\n\
+    \          },\n          \"changedByName\": {\n            \"type\": \"string\"\
+    \n          },\n          \"changedAt\": {\n            \"type\": \"string\",\n\
+    \            \"format\": \"date-time\"\n          },\n          \"oldValues\"\
+    : {\n            \"type\": \"string\"\n          },\n          \"newValues\":\
+    \ {\n            \"type\": \"string\"\n          },\n          \"changes\": {\n\
+    \            \"type\": \"array\",\n            \"items\": {\n              \"\
+    $ref\": \"#/components/schemas/FieldChange\"\n            }\n          },\n  \
+    \        \"ipAddress\": {\n            \"type\": \"string\"\n          },\n  \
+    \        \"userAgent\": {\n            \"type\": \"string\"\n          }\n   \
+    \     }\n      },\n      \"PageAuditLogResponse\": {\n        \"type\": \"object\"\
+    ,\n        \"properties\": {\n          \"totalElements\": {\n            \"type\"\
+    : \"integer\",\n            \"format\": \"int64\"\n          },\n          \"\
+    totalPages\": {\n            \"type\": \"integer\",\n            \"format\": \"\
+    int32\"\n          },\n          \"size\": {\n            \"type\": \"integer\"\
+    ,\n            \"format\": \"int32\"\n          },\n          \"content\": {\n\
+    \            \"type\": \"array\",\n            \"items\": {\n              \"\
+    $ref\": \"#/components/schemas/AuditLogResponse\"\n            }\n          },\n\
+    \          \"number\": {\n            \"type\": \"integer\",\n            \"format\"\
+    : \"int32\"\n          },\n          \"pageable\": {\n            \"$ref\": \"\
+    #/components/schemas/PageableObject\"\n          },\n          \"sort\": {\n \
+    \           \"$ref\": \"#/components/schemas/SortObject\"\n          },\n    \
+    \      \"numberOfElements\": {\n            \"type\": \"integer\",\n         \
+    \   \"format\": \"int32\"\n          },\n          \"first\": {\n            \"\
+    type\": \"boolean\"\n          },\n          \"last\": {\n            \"type\"\
+    : \"boolean\"\n          },\n          \"empty\": {\n            \"type\": \"\
+    boolean\"\n          }\n        }\n      },\n      \"PageableObject\": {\n   \
+    \     \"type\": \"object\",\n        \"properties\": {\n          \"offset\":\
+    \ {\n            \"type\": \"integer\",\n            \"format\": \"int64\"\n \
     \         },\n          \"paged\": {\n            \"type\": \"boolean\"\n    \
     \      },\n          \"pageNumber\": {\n            \"type\": \"integer\",\n \
     \           \"format\": \"int32\"\n          },\n          \"pageSize\": {\n \
