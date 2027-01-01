@@ -19,7 +19,7 @@ spec:
         - name: ghcr-credentials
       containers:
         - name: absence-service
-          image: ghcr.io/aspavi/aspavi-absence-service:main-a9dd13f
+          image: ghcr.io/aspavi/aspavi-absence-service:main-3e7b658
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
