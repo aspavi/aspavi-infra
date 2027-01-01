@@ -19,7 +19,7 @@ spec:
         - name: ghcr-credentials
       containers:
         - name: contract-service
-          image: ghcr.io/aspavi/aspavi-contract-service:master-e8a1254
+          image: ghcr.io/aspavi/aspavi-contract-service:master-5a6b6aa
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
