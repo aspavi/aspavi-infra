@@ -19,7 +19,7 @@ spec:
         - name: ghcr-credentials
       containers:
         - name: rrhh-frontend
-          image: ghcr.io/aspavi/aspavi-rrhh-management-site:master-98d8d7e
+          image: ghcr.io/aspavi/aspavi-rrhh-management-site:master-5574c22
           imagePullPolicy: Always
           ports:
             - containerPort: 80
