@@ -296,15 +296,17 @@ data:
     \       }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\"\
     : []\n          }\n        ]\n      },\n      \"post\": {\n        \"tags\": [\n\
     \          \"Me\"\n        ],\n        \"summary\": \"Communicate a new bank account\"\
-    ,\n        \"description\": \"Supersedes the accounts in use from validFrom\"\
-    ,\n        \"operationId\": \"fileMyBankAccount\",\n        \"requestBody\": {\n\
-    \          \"content\": {\n            \"application/json\": {\n             \
-    \ \"schema\": {\n                \"$ref\": \"#/components/schemas/BankAccountRequest\"\
+    ,\n        \"description\": \"Supersedes the accounts in use from validFrom. With\
+    \ the same validFrom, on the day (Europe/Madrid) the one in use was registered,\
+    \ it corrects that account instead.\",\n        \"operationId\": \"fileMyBankAccount\"\
+    ,\n        \"requestBody\": {\n          \"content\": {\n            \"application/json\"\
+    : {\n              \"schema\": {\n                \"$ref\": \"#/components/schemas/BankAccountRequest\"\
     \n              }\n            }\n          },\n          \"required\": true\n\
     \        },\n        \"responses\": {\n          \"201\": {\n            \"description\"\
-    : \"Account filed, or the one in use returned as it is when nothing but the date\
-    \ differs\",\n            \"content\": {\n              \"*/*\": {\n         \
-    \       \"schema\": {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\
+    : \"Account filed; or the one in use, with the same id, when nothing but the date\
+    \ differs (returned as it is) or when it was registered today and has the same\
+    \ validFrom (corrected)\",\n            \"content\": {\n              \"*/*\"\
+    : {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\
     \n                }\n              }\n            }\n          },\n          \"\
     403\": {\n            \"description\": \"The token has no employee_id claim\"\
     ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
@@ -319,8 +321,8 @@ data:
     : {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\n\
     \                }\n              }\n            }\n          },\n          \"\
     400\": {\n            \"description\": \"Invalid (VALIDATION_ERROR), or it does\
-    \ not start after the account in use (BANK_ACCOUNT_VALID_FROM_TOO_EARLY)\",\n\
-    \            \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    \ not start after the account in use and is not a same-day correction of it (BANK_ACCOUNT_VALID_FROM_TOO_EARLY)\"\
+    ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
     : {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\n\
     \                }\n              }\n            }\n          }\n        },\n\
     \        \"security\": [\n          {\n            \"bearerAuth\": []\n      \
@@ -485,26 +487,29 @@ data:
     \      }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\"\
     : []\n          }\n        ]\n      },\n      \"post\": {\n        \"tags\": [\n\
     \          \"Bank Accounts\"\n        ],\n        \"summary\": \"File a new account,\
-    \ superseding the ones in use\",\n        \"operationId\": \"file_1\",\n     \
-    \   \"parameters\": [\n          {\n            \"name\": \"employeeId\",\n  \
-    \          \"in\": \"path\",\n            \"description\": \"Employee id\",\n\
-    \            \"required\": true,\n            \"schema\": {\n              \"\
-    type\": \"string\",\n              \"format\": \"uuid\"\n            }\n     \
-    \     }\n        ],\n        \"requestBody\": {\n          \"content\": {\n  \
-    \          \"application/json\": {\n              \"schema\": {\n            \
-    \    \"$ref\": \"#/components/schemas/BankAccountRequest\"\n              }\n\
-    \            }\n          },\n          \"required\": true\n        },\n     \
-    \   \"responses\": {\n          \"201\": {\n            \"description\": \"Account\
-    \ filed, or the one in use returned as it is when nothing but the date differs\"\
+    \ superseding the ones in use\",\n        \"description\": \"The new account must\
+    \ start after the one in use. With the same validFrom, on the day (Europe/Madrid)\
+    \ the one in use was registered, it corrects that account instead.\",\n      \
+    \  \"operationId\": \"file_1\",\n        \"parameters\": [\n          {\n    \
+    \        \"name\": \"employeeId\",\n            \"in\": \"path\",\n          \
+    \  \"description\": \"Employee id\",\n            \"required\": true,\n      \
+    \      \"schema\": {\n              \"type\": \"string\",\n              \"format\"\
+    : \"uuid\"\n            }\n          }\n        ],\n        \"requestBody\": {\n\
+    \          \"content\": {\n            \"application/json\": {\n             \
+    \ \"schema\": {\n                \"$ref\": \"#/components/schemas/BankAccountRequest\"\
+    \n              }\n            }\n          },\n          \"required\": true\n\
+    \        },\n        \"responses\": {\n          \"201\": {\n            \"description\"\
+    : \"Account filed; or the one in use, with the same id, when nothing but the date\
+    \ differs (returned as it is) or when it was registered today and has the same\
+    \ validFrom (corrected)\",\n            \"content\": {\n              \"*/*\"\
+    : {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\
+    \n                }\n              }\n            }\n          },\n          \"\
+    400\": {\n            \"description\": \"Invalid (VALIDATION_ERROR), or it does\
+    \ not start after the account in use and is not a same-day correction of it (BANK_ACCOUNT_VALID_FROM_TOO_EARLY)\"\
     ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
     : {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\n\
     \                }\n              }\n            }\n          },\n          \"\
     404\": {\n            \"description\": \"Employee unknown\",\n            \"content\"\
-    : {\n              \"*/*\": {\n                \"schema\": {\n               \
-    \   \"$ref\": \"#/components/schemas/BankAccountResponse\"\n                }\n\
-    \              }\n            }\n          },\n          \"400\": {\n        \
-    \    \"description\": \"Invalid (VALIDATION_ERROR), or it does not start after\
-    \ the account in use (BANK_ACCOUNT_VALID_FROM_TOO_EARLY)\",\n            \"content\"\
     : {\n              \"*/*\": {\n                \"schema\": {\n               \
     \   \"$ref\": \"#/components/schemas/BankAccountResponse\"\n                }\n\
     \              }\n            }\n          }\n        },\n        \"security\"\
