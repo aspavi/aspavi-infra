@@ -40,17 +40,20 @@ data:
     \ }\n            }\n          }\n        },\n        \"security\": [\n       \
     \   {\n            \"bearerAuth\": []\n          }\n        ]\n      },\n    \
     \  \"put\": {\n        \"tags\": [\n          \"Employees\"\n        ],\n    \
-    \    \"summary\": \"Update an employee\",\n        \"description\": \"Updates\
-    \ employee fields (partial update). Only non-null fields are applied.\",\n   \
-    \     \"operationId\": \"updateEmployee\",\n        \"parameters\": [\n      \
-    \    {\n            \"name\": \"id\",\n            \"in\": \"path\",\n       \
-    \     \"description\": \"Employee UUID\",\n            \"required\": true,\n \
-    \           \"schema\": {\n              \"type\": \"string\",\n             \
-    \ \"format\": \"uuid\"\n            }\n          }\n        ],\n        \"requestBody\"\
-    : {\n          \"content\": {\n            \"application/json\": {\n         \
-    \     \"schema\": {\n                \"$ref\": \"#/components/schemas/EmployeeUpdateRequest\"\
-    \n              }\n            }\n          },\n          \"required\": true\n\
-    \        },\n        \"responses\": {\n          \"400\": {\n            \"description\"\
+    \    \"summary\": \"Update an employee\",\n        \"description\": \"Partial\
+    \ update: a missing key keeps the stored value. An explicit null clears the field,\
+    \ and so does an empty or blank text, except: firstName, lastName, hireDate, status\
+    \ and accessEmailSource, where null keeps the value; and email and personalEmail,\
+    \ where null keeps it and an empty string clears it.\",\n        \"operationId\"\
+    : \"updateEmployee\",\n        \"parameters\": [\n          {\n            \"\
+    name\": \"id\",\n            \"in\": \"path\",\n            \"description\": \"\
+    Employee UUID\",\n            \"required\": true,\n            \"schema\": {\n\
+    \              \"type\": \"string\",\n              \"format\": \"uuid\"\n   \
+    \         }\n          }\n        ],\n        \"requestBody\": {\n          \"\
+    content\": {\n            \"application/json\": {\n              \"schema\": {\n\
+    \                \"$ref\": \"#/components/schemas/EmployeeUpdateRequest\"\n  \
+    \            }\n            }\n          },\n          \"required\": true\n  \
+    \      },\n        \"responses\": {\n          \"400\": {\n            \"description\"\
     : \"Validation error in request body\",\n            \"content\": {\n        \
     \      \"*/*\": {\n                \"schema\": {\n                  \"$ref\":\
     \ \"#/components/schemas/EmployeeResponse\"\n                }\n             \
@@ -298,36 +301,37 @@ data:
     \          \"content\": {\n            \"application/json\": {\n             \
     \ \"schema\": {\n                \"$ref\": \"#/components/schemas/BankAccountRequest\"\
     \n              }\n            }\n          },\n          \"required\": true\n\
-    \        },\n        \"responses\": {\n          \"403\": {\n            \"description\"\
-    : \"The token has no employee_id claim\",\n            \"content\": {\n      \
-    \        \"*/*\": {\n                \"schema\": {\n                  \"$ref\"\
-    : \"#/components/schemas/BankAccountResponse\"\n                }\n          \
-    \    }\n            }\n          },\n          \"404\": {\n            \"description\"\
-    : \"employee_id is not an employee of the tenant\",\n            \"content\":\
-    \ {\n              \"*/*\": {\n                \"schema\": {\n               \
-    \   \"$ref\": \"#/components/schemas/BankAccountResponse\"\n                }\n\
-    \              }\n            }\n          },\n          \"401\": {\n        \
-    \    \"description\": \"Missing or invalid JWT token\",\n            \"content\"\
-    : {\n              \"*/*\": {\n                \"schema\": {\n               \
-    \   \"$ref\": \"#/components/schemas/BankAccountResponse\"\n                }\n\
-    \              }\n            }\n          },\n          \"201\": {\n        \
-    \    \"description\": \"Account filed\",\n            \"content\": {\n       \
-    \       \"*/*\": {\n                \"schema\": {\n                  \"$ref\"\
-    : \"#/components/schemas/BankAccountResponse\"\n                }\n          \
-    \    }\n            }\n          },\n          \"400\": {\n            \"description\"\
-    : \"Invalid, or back-dated under the account in use\",\n            \"content\"\
-    : {\n              \"*/*\": {\n                \"schema\": {\n               \
-    \   \"$ref\": \"#/components/schemas/BankAccountResponse\"\n                }\n\
-    \              }\n            }\n          }\n        },\n        \"security\"\
-    : [\n          {\n            \"bearerAuth\": []\n          }\n        ]\n   \
-    \   }\n    },\n    \"/api/v1/employees\": {\n      \"get\": {\n        \"tags\"\
-    : [\n          \"Employees\"\n        ],\n        \"summary\": \"List all employees\"\
-    ,\n        \"description\": \"Returns all employees belonging to the authenticated\
-    \ tenant\",\n        \"operationId\": \"getAllEmployees\",\n        \"responses\"\
-    : {\n          \"401\": {\n            \"description\": \"Missing or invalid JWT\
-    \ token\",\n            \"content\": {\n              \"*/*\": {\n           \
-    \     \"schema\": {\n                  \"type\": \"array\",\n                \
-    \  \"items\": {\n                    \"$ref\": \"#/components/schemas/EmployeeResponse\"\
+    \        },\n        \"responses\": {\n          \"201\": {\n            \"description\"\
+    : \"Account filed, or the one in use returned as it is when nothing but the date\
+    \ differs\",\n            \"content\": {\n              \"*/*\": {\n         \
+    \       \"schema\": {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\
+    \n                }\n              }\n            }\n          },\n          \"\
+    403\": {\n            \"description\": \"The token has no employee_id claim\"\
+    ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    : {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\n\
+    \                }\n              }\n            }\n          },\n          \"\
+    404\": {\n            \"description\": \"employee_id is not an employee of the\
+    \ tenant\",\n            \"content\": {\n              \"*/*\": {\n          \
+    \      \"schema\": {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\
+    \n                }\n              }\n            }\n          },\n          \"\
+    401\": {\n            \"description\": \"Missing or invalid JWT token\",\n   \
+    \         \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    : {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\n\
+    \                }\n              }\n            }\n          },\n          \"\
+    400\": {\n            \"description\": \"Invalid (VALIDATION_ERROR), or it does\
+    \ not start after the account in use (BANK_ACCOUNT_VALID_FROM_TOO_EARLY)\",\n\
+    \            \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    : {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\n\
+    \                }\n              }\n            }\n          }\n        },\n\
+    \        \"security\": [\n          {\n            \"bearerAuth\": []\n      \
+    \    }\n        ]\n      }\n    },\n    \"/api/v1/employees\": {\n      \"get\"\
+    : {\n        \"tags\": [\n          \"Employees\"\n        ],\n        \"summary\"\
+    : \"List all employees\",\n        \"description\": \"Returns all employees belonging\
+    \ to the authenticated tenant\",\n        \"operationId\": \"getAllEmployees\"\
+    ,\n        \"responses\": {\n          \"401\": {\n            \"description\"\
+    : \"Missing or invalid JWT token\",\n            \"content\": {\n            \
+    \  \"*/*\": {\n                \"schema\": {\n                  \"type\": \"array\"\
+    ,\n                  \"items\": {\n                    \"$ref\": \"#/components/schemas/EmployeeResponse\"\
     \n                  }\n                }\n              }\n            }\n   \
     \       },\n          \"200\": {\n            \"description\": \"List returned\
     \ successfully\",\n            \"content\": {\n              \"*/*\": {\n    \
@@ -490,38 +494,40 @@ data:
     \          \"application/json\": {\n              \"schema\": {\n            \
     \    \"$ref\": \"#/components/schemas/BankAccountRequest\"\n              }\n\
     \            }\n          },\n          \"required\": true\n        },\n     \
-    \   \"responses\": {\n          \"404\": {\n            \"description\": \"Employee\
-    \ unknown\",\n            \"content\": {\n              \"*/*\": {\n         \
-    \       \"schema\": {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\
-    \n                }\n              }\n            }\n          },\n          \"\
-    201\": {\n            \"description\": \"Account filed\",\n            \"content\"\
+    \   \"responses\": {\n          \"201\": {\n            \"description\": \"Account\
+    \ filed, or the one in use returned as it is when nothing but the date differs\"\
+    ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    : {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\n\
+    \                }\n              }\n            }\n          },\n          \"\
+    404\": {\n            \"description\": \"Employee unknown\",\n            \"content\"\
     : {\n              \"*/*\": {\n                \"schema\": {\n               \
     \   \"$ref\": \"#/components/schemas/BankAccountResponse\"\n                }\n\
     \              }\n            }\n          },\n          \"400\": {\n        \
-    \    \"description\": \"Invalid, or back-dated under the account in use\",\n \
-    \           \"content\": {\n              \"*/*\": {\n                \"schema\"\
-    : {\n                  \"$ref\": \"#/components/schemas/BankAccountResponse\"\n\
-    \                }\n              }\n            }\n          }\n        },\n\
-    \        \"security\": [\n          {\n            \"bearerAuth\": []\n      \
-    \    }\n        ]\n      }\n    },\n    \"/api/v1/employee-reporting\": {\n  \
-    \    \"get\": {\n        \"tags\": [\n          \"Employee Reporting\"\n     \
-    \   ],\n        \"summary\": \"Active managers of an employee\",\n        \"description\"\
-    : \"Returns every active reporting relationship where the employee reports to\
-    \ someone\",\n        \"operationId\": \"directReports\",\n        \"parameters\"\
-    : [\n          {\n            \"name\": \"managerId\",\n            \"in\": \"\
-    query\",\n            \"description\": \"Manager (employee) UUID\",\n        \
-    \    \"required\": true,\n            \"schema\": {\n              \"type\": \"\
-    string\",\n              \"format\": \"uuid\"\n            }\n          },\n \
-    \         {\n            \"name\": \"employeeId\",\n            \"in\": \"query\"\
-    ,\n            \"description\": \"Employee UUID\",\n            \"required\":\
-    \ true,\n            \"schema\": {\n              \"type\": \"string\",\n    \
-    \          \"format\": \"uuid\"\n            }\n          }\n        ],\n    \
-    \    \"responses\": {\n          \"200\": {\n            \"description\": \"OK\"\
-    ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
-    : {\n                  \"type\": \"array\",\n                  \"items\": {\n\
-    \                    \"$ref\": \"#/components/schemas/EmployeeReportingResponse\"\
-    \n                  }\n                }\n              }\n            }\n   \
-    \       }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\"\
+    \    \"description\": \"Invalid (VALIDATION_ERROR), or it does not start after\
+    \ the account in use (BANK_ACCOUNT_VALID_FROM_TOO_EARLY)\",\n            \"content\"\
+    : {\n              \"*/*\": {\n                \"schema\": {\n               \
+    \   \"$ref\": \"#/components/schemas/BankAccountResponse\"\n                }\n\
+    \              }\n            }\n          }\n        },\n        \"security\"\
+    : [\n          {\n            \"bearerAuth\": []\n          }\n        ]\n   \
+    \   }\n    },\n    \"/api/v1/employee-reporting\": {\n      \"get\": {\n     \
+    \   \"tags\": [\n          \"Employee Reporting\"\n        ],\n        \"summary\"\
+    : \"Active managers of an employee\",\n        \"description\": \"Returns every\
+    \ active reporting relationship where the employee reports to someone\",\n   \
+    \     \"operationId\": \"directReports\",\n        \"parameters\": [\n       \
+    \   {\n            \"name\": \"managerId\",\n            \"in\": \"query\",\n\
+    \            \"description\": \"Manager (employee) UUID\",\n            \"required\"\
+    : true,\n            \"schema\": {\n              \"type\": \"string\",\n    \
+    \          \"format\": \"uuid\"\n            }\n          },\n          {\n  \
+    \          \"name\": \"employeeId\",\n            \"in\": \"query\",\n       \
+    \     \"description\": \"Employee UUID\",\n            \"required\": true,\n \
+    \           \"schema\": {\n              \"type\": \"string\",\n             \
+    \ \"format\": \"uuid\"\n            }\n          }\n        ],\n        \"responses\"\
+    : {\n          \"200\": {\n            \"description\": \"OK\",\n            \"\
+    content\": {\n              \"*/*\": {\n                \"schema\": {\n      \
+    \            \"type\": \"array\",\n                  \"items\": {\n          \
+    \          \"$ref\": \"#/components/schemas/EmployeeReportingResponse\"\n    \
+    \              }\n                }\n              }\n            }\n        \
+    \  }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\"\
     : []\n          }\n        ]\n      },\n      \"post\": {\n        \"tags\": [\n\
     \          \"Employee Reporting\"\n        ],\n        \"summary\": \"Create a\
     \ reporting relationship\",\n        \"operationId\": \"create\",\n        \"\
