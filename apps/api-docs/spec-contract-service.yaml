@@ -40,31 +40,43 @@ data:
     200\": {\n            \"description\": \"Updated\",\n            \"content\":\
     \ {\n              \"*/*\": {\n                \"schema\": {\n               \
     \   \"$ref\": \"#/components/schemas/ContractResponse\"\n                }\n \
-    \             }\n            }\n          }\n        },\n        \"security\"\
-    : [\n          {\n            \"bearerAuth\": []\n          }\n        ]\n   \
-    \   },\n      \"delete\": {\n        \"tags\": [\n          \"Contracts\"\n  \
-    \      ],\n        \"summary\": \"Delete a contract\",\n        \"operationId\"\
+    \             }\n            }\n          },\n          \"400\": {\n         \
+    \   \"description\": \"Validation error or CONTRACT_STARTS_BEFORE_CURRENT\",\n\
+    \            \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    : {\n                  \"$ref\": \"#/components/schemas/ContractResponse\"\n \
+    \               }\n              }\n            }\n          },\n          \"\
+    409\": {\n            \"description\": \"CONTRACT_HAS_NOVATIONS: the start date\
+    \ cannot change\",\n            \"content\": {\n              \"*/*\": {\n   \
+    \             \"schema\": {\n                  \"$ref\": \"#/components/schemas/ContractResponse\"\
+    \n                }\n              }\n            }\n          }\n        },\n\
+    \        \"security\": [\n          {\n            \"bearerAuth\": []\n      \
+    \    }\n        ]\n      },\n      \"delete\": {\n        \"tags\": [\n      \
+    \    \"Contracts\"\n        ],\n        \"summary\": \"Delete a contract\",\n\
+    \        \"description\": \"On the last novation of a contract it undoes it: the\
+    \ previous stretch gets back its end date and is_current.\",\n        \"operationId\"\
     : \"delete\",\n        \"parameters\": [\n          {\n            \"name\": \"\
     id\",\n            \"in\": \"path\",\n            \"required\": true,\n      \
     \      \"schema\": {\n              \"type\": \"string\",\n              \"format\"\
     : \"uuid\"\n            }\n          }\n        ],\n        \"responses\": {\n\
-    \          \"204\": {\n            \"description\": \"Deleted\"\n          },\n\
-    \          \"404\": {\n            \"description\": \"Not found\"\n          }\n\
-    \        },\n        \"security\": [\n          {\n            \"bearerAuth\"\
-    : []\n          }\n        ]\n      }\n    },\n    \"/api/v1/employee-status-history\"\
-    : {\n      \"get\": {\n        \"tags\": [\n          \"Employee Status History\"\
-    \n        ],\n        \"summary\": \"Get the status history for an employee (oldest\
-    \ first)\",\n        \"operationId\": \"history\",\n        \"parameters\": [\n\
-    \          {\n            \"name\": \"employeeId\",\n            \"in\": \"query\"\
-    ,\n            \"description\": \"Employee UUID\",\n            \"required\":\
-    \ true,\n            \"schema\": {\n              \"type\": \"string\",\n    \
-    \          \"format\": \"uuid\"\n            }\n          }\n        ],\n    \
-    \    \"responses\": {\n          \"200\": {\n            \"description\": \"OK\"\
-    ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
-    : {\n                  \"type\": \"array\",\n                  \"items\": {\n\
-    \                    \"$ref\": \"#/components/schemas/EmployeeStatusHistoryResponse\"\
-    \n                  }\n                }\n              }\n            }\n   \
-    \       }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\"\
+    \          \"409\": {\n            \"description\": \"CONTRACT_HAS_NOVATIONS:\
+    \ it has later stretches\"\n          },\n          \"204\": {\n            \"\
+    description\": \"Deleted\"\n          },\n          \"404\": {\n            \"\
+    description\": \"Not found\"\n          }\n        },\n        \"security\": [\n\
+    \          {\n            \"bearerAuth\": []\n          }\n        ]\n      }\n\
+    \    },\n    \"/api/v1/employee-status-history\": {\n      \"get\": {\n      \
+    \  \"tags\": [\n          \"Employee Status History\"\n        ],\n        \"\
+    summary\": \"Get the status history for an employee (oldest first)\",\n      \
+    \  \"operationId\": \"history\",\n        \"parameters\": [\n          {\n   \
+    \         \"name\": \"employeeId\",\n            \"in\": \"query\",\n        \
+    \    \"description\": \"Employee UUID\",\n            \"required\": true,\n  \
+    \          \"schema\": {\n              \"type\": \"string\",\n              \"\
+    format\": \"uuid\"\n            }\n          }\n        ],\n        \"responses\"\
+    : {\n          \"200\": {\n            \"description\": \"OK\",\n            \"\
+    content\": {\n              \"*/*\": {\n                \"schema\": {\n      \
+    \            \"type\": \"array\",\n                  \"items\": {\n          \
+    \          \"$ref\": \"#/components/schemas/EmployeeStatusHistoryResponse\"\n\
+    \                  }\n                }\n              }\n            }\n    \
+    \      }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\"\
     : []\n          }\n        ]\n      },\n      \"post\": {\n        \"tags\": [\n\
     \          \"Employee Status History\"\n        ],\n        \"summary\": \"Record\
     \ an employment-status change\",\n        \"description\": \"changedBy is taken\
@@ -104,24 +116,68 @@ data:
     \       }\n        },\n        \"security\": [\n          {\n            \"bearerAuth\"\
     : []\n          }\n        ]\n      },\n      \"post\": {\n        \"tags\": [\n\
     \          \"Contracts\"\n        ],\n        \"summary\": \"Create a contract\"\
-    ,\n        \"operationId\": \"create\",\n        \"requestBody\": {\n        \
-    \  \"content\": {\n            \"application/json\": {\n              \"schema\"\
-    : {\n                \"$ref\": \"#/components/schemas/ContractRequest\"\n    \
-    \          }\n            }\n          },\n          \"required\": true\n    \
-    \    },\n        \"responses\": {\n          \"400\": {\n            \"description\"\
-    : \"Validation error\",\n            \"content\": {\n              \"*/*\": {\n\
-    \                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ContractResponse\"\
-    \n                }\n              }\n            }\n          },\n          \"\
-    403\": {\n            \"description\": \"Missing permission\",\n            \"\
-    content\": {\n              \"*/*\": {\n                \"schema\": {\n      \
-    \            \"$ref\": \"#/components/schemas/ContractResponse\"\n           \
-    \     }\n              }\n            }\n          },\n          \"401\": {\n\
-    \            \"description\": \"Missing or invalid JWT\",\n            \"content\"\
+    ,\n        \"description\": \"With isCurrent = true it becomes the current one\
+    \ and the previous one ends the day before it starts. Otherwise it is a past contract:\
+    \ it needs endDate and may not overlap another.\",\n        \"operationId\": \"\
+    create\",\n        \"requestBody\": {\n          \"content\": {\n            \"\
+    application/json\": {\n              \"schema\": {\n                \"$ref\":\
+    \ \"#/components/schemas/ContractRequest\"\n              }\n            }\n \
+    \         },\n          \"required\": true\n        },\n        \"responses\"\
+    : {\n          \"403\": {\n            \"description\": \"Missing permission\"\
+    ,\n            \"content\": {\n              \"*/*\": {\n                \"schema\"\
+    : {\n                  \"$ref\": \"#/components/schemas/ContractResponse\"\n \
+    \               }\n              }\n            }\n          },\n          \"\
+    409\": {\n            \"description\": \"CONTRACT_OVERLAP\",\n            \"content\"\
     : {\n              \"*/*\": {\n                \"schema\": {\n               \
     \   \"$ref\": \"#/components/schemas/ContractResponse\"\n                }\n \
-    \             }\n            }\n          },\n          \"201\": {\n         \
-    \   \"description\": \"Created\",\n            \"content\": {\n              \"\
+    \             }\n            }\n          },\n          \"401\": {\n         \
+    \   \"description\": \"Missing or invalid JWT\",\n            \"content\": {\n\
+    \              \"*/*\": {\n                \"schema\": {\n                  \"\
+    $ref\": \"#/components/schemas/ContractResponse\"\n                }\n       \
+    \       }\n            }\n          },\n          \"201\": {\n            \"description\"\
+    : \"Created\",\n            \"content\": {\n              \"*/*\": {\n       \
+    \         \"schema\": {\n                  \"$ref\": \"#/components/schemas/ContractResponse\"\
+    \n                }\n              }\n            }\n          },\n          \"\
+    400\": {\n            \"description\": \"Validation error, CONTRACT_STARTS_BEFORE_CURRENT\
+    \ or CONTRACT_PAST_NEEDS_END\",\n            \"content\": {\n              \"\
     */*\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ContractResponse\"\
+    \n                }\n              }\n            }\n          }\n        },\n\
+    \        \"security\": [\n          {\n            \"bearerAuth\": []\n      \
+    \    }\n        ]\n      }\n    },\n    \"/api/v1/contracts/{id}/novations\":\
+    \ {\n      \"post\": {\n        \"tags\": [\n          \"Contracts\"\n       \
+    \ ],\n        \"summary\": \"Register a novation of the current contract\",\n\
+    \        \"description\": \"Adds a new stretch of the same contract from effectiveDate\
+    \ on, with the given changes; the rest is copied. The previous stretch ends the\
+    \ day before.\",\n        \"operationId\": \"novate\",\n        \"parameters\"\
+    : [\n          {\n            \"name\": \"id\",\n            \"in\": \"path\"\
+    ,\n            \"required\": true,\n            \"schema\": {\n              \"\
+    type\": \"string\",\n              \"format\": \"uuid\"\n            }\n     \
+    \     }\n        ],\n        \"requestBody\": {\n          \"content\": {\n  \
+    \          \"application/json\": {\n              \"schema\": {\n            \
+    \    \"$ref\": \"#/components/schemas/NovationRequest\"\n              }\n   \
+    \         }\n          },\n          \"required\": true\n        },\n        \"\
+    responses\": {\n          \"201\": {\n            \"description\": \"Created;\
+    \ returns the new stretch\",\n            \"content\": {\n              \"*/*\"\
+    : {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ContractResponse\"\
+    \n                }\n              }\n            }\n          },\n          \"\
+    409\": {\n            \"description\": \"CONTRACT_NOT_CURRENT\",\n           \
+    \ \"content\": {\n              \"*/*\": {\n                \"schema\": {\n  \
+    \                \"$ref\": \"#/components/schemas/ContractResponse\"\n       \
+    \         }\n              }\n            }\n          },\n          \"403\":\
+    \ {\n            \"description\": \"Missing permission\",\n            \"content\"\
+    : {\n              \"*/*\": {\n                \"schema\": {\n               \
+    \   \"$ref\": \"#/components/schemas/ContractResponse\"\n                }\n \
+    \             }\n            }\n          },\n          \"404\": {\n         \
+    \   \"description\": \"Not found\",\n            \"content\": {\n            \
+    \  \"*/*\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ContractResponse\"\
+    \n                }\n              }\n            }\n          },\n          \"\
+    401\": {\n            \"description\": \"Missing or invalid JWT\",\n         \
+    \   \"content\": {\n              \"*/*\": {\n                \"schema\": {\n\
+    \                  \"$ref\": \"#/components/schemas/ContractResponse\"\n     \
+    \           }\n              }\n            }\n          },\n          \"400\"\
+    : {\n            \"description\": \"Validation error, NOVATION_DATE_INVALID or\
+    \ NOVATION_WITHOUT_CHANGES\",\n            \"content\": {\n              \"*/*\"\
+    : {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/ContractResponse\"\
     \n                }\n              }\n            }\n          }\n        },\n\
     \        \"security\": [\n          {\n            \"bearerAuth\": []\n      \
     \    }\n        ]\n      }\n    },\n    \"/api/v1/me/employment-status-history\"\
@@ -277,10 +333,14 @@ data:
     \            \"format\": \"date\"\n          },\n          \"endDate\": {\n  \
     \          \"type\": \"string\",\n            \"format\": \"date\"\n         \
     \ },\n          \"isCurrent\": {\n            \"type\": \"boolean\"\n        \
-    \  },\n          \"weeklyHours\": {\n            \"type\": \"number\"\n      \
-    \    },\n          \"fte\": {\n            \"type\": \"number\"\n          },\n\
-    \          \"trialPeriodUnit\": {\n            \"type\": \"string\"\n        \
-    \  },\n          \"trialPeriodDuration\": {\n            \"type\": \"integer\"\
+    \  },\n          \"originalContractId\": {\n            \"type\": \"string\",\n\
+    \            \"format\": \"uuid\"\n          },\n          \"novationReason\"\
+    : {\n            \"type\": \"string\"\n          },\n          \"contractStartDate\"\
+    : {\n            \"type\": \"string\",\n            \"format\": \"date\"\n   \
+    \       },\n          \"weeklyHours\": {\n            \"type\": \"number\"\n \
+    \         },\n          \"fte\": {\n            \"type\": \"number\"\n       \
+    \   },\n          \"trialPeriodUnit\": {\n            \"type\": \"string\"\n \
+    \         },\n          \"trialPeriodDuration\": {\n            \"type\": \"integer\"\
     ,\n            \"format\": \"int32\"\n          },\n          \"trialPeriodEndDate\"\
     : {\n            \"type\": \"string\",\n            \"format\": \"date\"\n   \
     \       },\n          \"baseSalary\": {\n            \"type\": \"number\"\n  \
@@ -316,7 +376,22 @@ data:
     \          \"reason\": {\n            \"type\": \"string\"\n          },\n   \
     \       \"changedAt\": {\n            \"type\": \"string\",\n            \"format\"\
     : \"date-time\"\n          },\n          \"changedBy\": {\n            \"type\"\
-    : \"string\"\n          }\n        }\n      }\n    },\n    \"securitySchemes\"\
+    : \"string\"\n          }\n        }\n      },\n      \"NovationRequest\": {\n\
+    \        \"required\": [\n          \"effectiveDate\"\n        ],\n        \"\
+    type\": \"object\",\n        \"properties\": {\n          \"effectiveDate\": {\n\
+    \            \"type\": \"string\",\n            \"format\": \"date\"\n       \
+    \   },\n          \"professionalCategoryId\": {\n            \"type\": \"string\"\
+    ,\n            \"format\": \"uuid\"\n          },\n          \"jobPositionId\"\
+    : {\n            \"type\": \"string\",\n            \"format\": \"uuid\"\n   \
+    \       },\n          \"weeklyHours\": {\n            \"minimum\": 0.0,\n    \
+    \        \"exclusiveMinimum\": false,\n            \"type\": \"number\"\n    \
+    \      },\n          \"fte\": {\n            \"maximum\": 100.0,\n           \
+    \ \"exclusiveMaximum\": false,\n            \"minimum\": 0.0,\n            \"\
+    exclusiveMinimum\": false,\n            \"type\": \"number\"\n          },\n \
+    \         \"baseSalary\": {\n            \"minimum\": 0.0,\n            \"exclusiveMinimum\"\
+    : false,\n            \"type\": \"number\"\n          },\n          \"reason\"\
+    : {\n            \"maxLength\": 500,\n            \"minLength\": 0,\n        \
+    \    \"type\": \"string\"\n          }\n        }\n      }\n    },\n    \"securitySchemes\"\
     : {\n      \"bearerAuth\": {\n        \"type\": \"http\",\n        \"description\"\
     : \"Keycloak JWT access token. Obtain via POST /realms/{realm}/protocol/openid-connect/token\"\
     ,\n        \"scheme\": \"bearer\",\n        \"bearerFormat\": \"JWT\"\n      }\n\
